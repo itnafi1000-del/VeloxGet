@@ -1,0 +1,355 @@
+@import 'tailwindcss';
+
+@font-face {
+  font-family: 'Manrope';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('./fonts/Manrope-Variable.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Roboto Mono';
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url('./fonts/RobotoMono-Variable.woff2') format('woff2');
+}
+
+:root {
+  color-scheme: light dark;
+
+  --bg: #f4f7fb;
+  --bg-secondary: rgba(255, 255, 255, 0.84);
+  --bg-tertiary: #e9eff7;
+  --input-bg: #ffffff;
+  --track-bg: #dfe7f2;
+
+  --text: #0f172a;
+  --text-secondary: #475569;
+  --text-tertiary: #64748b;
+
+  --border: rgba(14, 116, 144, 0.16);
+  --border-subtle: rgba(14, 116, 144, 0.08);
+  --border-strong: rgba(14, 116, 144, 0.28);
+  --footer-border: rgba(14, 116, 144, 0.14);
+
+  --icon-muted: #c2c2c6;
+  --icon-muted-strong: #b0b0b2;
+  --scrollbar-thumb: #d0d0d2;
+
+  --checkbox-shadow: rgba(0, 0, 0, 0.15);
+  --checkbox-inset-shadow: rgba(0, 0, 0, 0.04);
+
+  --hero-bg: linear-gradient(180deg, #fbfbfc 0%, #f4f5f7 100%);
+  --hero-border: #e2e4e8;
+
+  /* Network + brand palette — light-mode originals, adapted to sit on a white ground. */
+  --color-wifi: #1f8a70;
+  --color-wifi-bg: #e6f6f2;
+  --color-wifi-border: #b8e6dc;
+  --color-wifi-text: #0e6b54;
+  --color-wifi-onsolid: #ffffff;
+
+  --color-usb: #d97706;
+  --color-usb-bg: #fef3c7;
+  --color-usb-border: #fde68a;
+  --color-usb-text: #92400e;
+  --color-usb-onsolid: #ffffff;
+
+  --color-ethernet: #4f64a5;
+  --color-ethernet-bg: #edf0f8;
+  --color-ethernet-border: #cbd3ed;
+  --color-ethernet-text: #374984;
+  --color-ethernet-onsolid: #ffffff;
+
+  --color-neutral: #6b7280;
+  --color-neutral-bg: #f3f4f6;
+  --color-neutral-border: #e5e7eb;
+  --color-neutral-text: #4b5563;
+  --color-neutral-onsolid: #ffffff;
+
+  /* Network colors a user can pick (theme.ts NETWORK_COLOR_SWATCHES): deep enough on white for a
+     white glyph, as the kinds' are. Teal, amber and steel are the kinds' own. */
+  --swatch-teal: #1f8a70;
+  --swatch-teal-onsolid: #ffffff;
+  --swatch-amber: #d97706;
+  --swatch-amber-onsolid: #ffffff;
+  --swatch-steel: #4f64a5;
+  --swatch-steel-onsolid: #ffffff;
+  --swatch-rose: #b5525a;
+  --swatch-rose-onsolid: #ffffff;
+  --swatch-violet: #6c5ac4;
+  --swatch-violet-onsolid: #ffffff;
+  --swatch-lime: #5b8a1e;
+  --swatch-lime-onsolid: #ffffff;
+  --swatch-cyan: #0e7d93;
+  --swatch-cyan-onsolid: #ffffff;
+  --swatch-coral: #c4572a;
+  --swatch-coral-onsolid: #ffffff;
+
+  --color-accent: #0284c7;
+  --color-accent-onsolid: #ffffff;
+  --color-success: #0d9488;
+
+  --color-danger: #dc2626;
+  --color-danger-bg: #fef2f2;
+  --color-danger-border: #fecaca;
+
+  /* Throughput chart's total-line color — the merge node's tone from the app icon, not raw
+     text-black, so the outline reads as part of the brand instead of a harsh axis line. */
+  --node-accent: #5f6e78;
+
+  /* Shared corner radius for shadcn/Base UI components — matches the 8px most hand-styled
+     buttons/cards already use (see theme.ts), so new and existing components read as one system. */
+  --radius: 8px;
+}
+
+/* Maps shadcn/Base UI's expected semantic tokens onto Plexo's existing palette above, instead of
+   introducing a second, parallel color system. Tailwind only generates `bg-primary`-style
+   utilities for names declared here, in `@theme` — so this can freely reuse Plexo's own custom
+   property *values* (e.g. --color-accent) without colliding with their names, since only the
+   left-hand names below become Tailwind tokens. */
+@theme inline {
+  --font-sans: 'Manrope', -apple-system, 'SF Pro Text', 'Helvetica Neue', Helvetica, sans-serif;
+  --font-mono: 'Roboto Mono', 'SF Mono', ui-monospace, Menlo, monospace;
+
+  --color-background: var(--bg);
+  --color-foreground: var(--text);
+  --color-card: var(--bg-secondary);
+  --color-card-foreground: var(--text);
+  --color-popover: var(--bg-secondary);
+  --color-popover-foreground: var(--text);
+  --color-primary: var(--color-accent);
+  --color-primary-foreground: var(--color-accent-onsolid);
+  --color-secondary: var(--bg-tertiary);
+  --color-secondary-foreground: var(--text);
+  --color-muted: var(--track-bg);
+  --color-muted-foreground: var(--text-tertiary);
+  --color-destructive: var(--color-danger);
+  --color-border: var(--border);
+  /* Not --input-bg: that's a fill color (white in light mode), invisible as a stroke.
+     border-input needs an actual visible border tone. */
+  --color-input: var(--border-strong);
+  --color-ring: var(--color-accent);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --hero-bg: linear-gradient(135deg, rgba(13, 27, 56, 0.88) 0%, rgba(7, 15, 34, 0.94) 100%);
+    --hero-border: rgba(6, 214, 242, 0.2);
+    /* Deep Slate + Electric Cyan Glassmorphism */
+    --bg: #070d19;
+    --bg-secondary: #0c172c;
+    --bg-tertiary: #11203d;
+    --input-bg: #0a1426;
+    --track-bg: #152544;
+
+    --text: #eef6ff;
+    --text-secondary: #9bb7d8;
+    --text-tertiary: #6e8cb3;
+
+    --border: rgba(56, 189, 248, 0.16);
+    --border-subtle: rgba(56, 189, 248, 0.08);
+    --border-strong: rgba(56, 189, 248, 0.3);
+    --footer-border: rgba(56, 189, 248, 0.14);
+
+    --icon-muted: #223557;
+    --icon-muted-strong: #2d446e;
+    --scrollbar-thumb: rgba(56, 189, 248, 0.25);
+
+    --checkbox-shadow: rgba(0, 0, 0, 0.5);
+    --checkbox-inset-shadow: rgba(0, 0, 0, 0.35);
+
+    --color-wifi: #06d6f2;
+    --color-wifi-bg: rgba(6, 214, 242, 0.12);
+    --color-wifi-border: rgba(6, 214, 242, 0.32);
+    --color-wifi-text: #67e8f9;
+    --color-wifi-onsolid: #031521;
+
+    --color-usb: #ff7847;
+    --color-usb-bg: rgba(255, 120, 71, 0.14);
+    --color-usb-border: rgba(255, 120, 71, 0.35);
+    --color-usb-text: #ffa27f;
+    --color-usb-onsolid: #240c04;
+
+    --color-ethernet: #3b82f6;
+    --color-ethernet-bg: rgba(59, 130, 246, 0.14);
+    --color-ethernet-border: rgba(59, 130, 246, 0.32);
+    --color-ethernet-text: #93c5fd;
+    --color-ethernet-onsolid: #07152e;
+
+    --color-neutral: #7e9bbd;
+    --color-neutral-bg: rgba(126, 155, 189, 0.12);
+    --color-neutral-border: rgba(126, 155, 189, 0.26);
+    --color-neutral-text: #b8cde6;
+    --color-neutral-onsolid: #0c1624;
+
+    --swatch-teal: #14b8a6;
+    --swatch-teal-onsolid: #041f1c;
+    --swatch-amber: #ff7847;
+    --swatch-amber-onsolid: #240c04;
+    --swatch-steel: #3b82f6;
+    --swatch-steel-onsolid: #07152e;
+    --swatch-rose: #f43f5e;
+    --swatch-rose-onsolid: #24060c;
+    --swatch-violet: #8b5cf6;
+    --swatch-violet-onsolid: #160c29;
+    --swatch-lime: #84cc16;
+    --swatch-lime-onsolid: #131f04;
+    --swatch-cyan: #06d6f2;
+    --swatch-cyan-onsolid: #031521;
+    --swatch-coral: #fb923c;
+    --swatch-coral-onsolid: #241104;
+
+    --color-accent: #06d6f2;
+    --color-accent-onsolid: #031521;
+    --color-success: #2dd4bf;
+
+    --color-danger: #fb7185;
+    --color-danger-bg: rgba(244, 63, 94, 0.12);
+    --color-danger-border: rgba(244, 63, 94, 0.3);
+
+    --node-accent: #06d6f2;
+  }
+}
+
+.velox-ambient-bg {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(ellipse 65% 50% at 10% 0%, rgba(6, 214, 242, 0.12) 0%, transparent 65%),
+    radial-gradient(ellipse 55% 45% at 95% 100%, rgba(37, 99, 235, 0.14) 0%, transparent 65%);
+}
+
+.velox-glass {
+  background: color-mix(in srgb, var(--bg-secondary) 76%, transparent);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+/* Layered, not plain global CSS, so Tailwind utility classes still win over these resets.
+   Tailwind puts its own utilities in a later layer than base styles, and unlayered CSS beats
+   every layer regardless of specificity, so an unlayered button font reset here previously
+   overrode every text and font utility on every button in the app. box-sizing, margin and
+   padding resets, and the default font family, are already handled by Tailwind Preflight, so
+   they are not repeated here. Body, html and root element sizing now live as utility classes
+   in index.html instead. */
+@layer base {
+  input,
+  [contenteditable] {
+    user-select: text;
+  }
+
+  button {
+    font: inherit;
+  }
+
+  /* A desktop app: controls keep the arrow, as native ones do; no pointing hand anywhere. */
+  a,
+  button,
+  [role='button'],
+  [role='menuitem'] {
+    cursor: default;
+  }
+
+  /* No core Tailwind utility for scrollbar pseudo-elements. */
+  ::-webkit-scrollbar {
+    width: 10px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background-color: var(--scrollbar-thumb);
+    border-radius: 9999px;
+  }
+}
+
+/* Four whole periods of the combine diagram's "6 8" dashes, so each loop ends exactly where the
+   next begins: an offset that isn't a multiple of 14 makes the dashes hitch once a loop. */
+@keyframes plexo-dash {
+  to {
+    stroke-dashoffset: -56;
+  }
+}
+
+/* A network that just joined the download traces its path into the combine node, once, then
+   hands over to its dashes. Drawn on a separate path with pathLength 1, so the dash pattern here
+   doesn't fight the flowing one. Ends invisible: with reduced motion it simply doesn't show. */
+@keyframes plexo-draw-in {
+  from {
+    stroke-dashoffset: 1;
+    opacity: 1;
+  }
+  65% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+
+/* The combine node's ring swelling out once as a network joins. Ends invisible, like the above. */
+@keyframes plexo-pulse {
+  from {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+
+/* "+12 MB/s" beside the total speed coming in. Ends visible, so with reduced motion it is just
+   there; how long it stays is up to the screen, not the animation. */
+@keyframes plexo-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes plexo-glow {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes plexo-popover-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
