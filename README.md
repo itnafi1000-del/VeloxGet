@@ -12,7 +12,7 @@
 <p align="center">
   <a href="https://github.com/itnafi1000-del/VeloxGet/releases/latest"><img src="https://img.shields.io/github/v/release/itnafi1000-del/VeloxGet?label=release&color=06d6f2" alt="Latest release"></a>
   <a href="https://github.com/itnafi1000-del/VeloxGet/releases"><img src="https://img.shields.io/github/downloads/itnafi1000-del/VeloxGet/total?color=0284c7" alt="Downloads"></a>
-  <a href="#build-from-source"><img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-0c172c" alt="Windows, macOS and Linux"></a>
+  <a href="#build-from-source"><img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-0c172c" alt="Windows"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/itnafi1000-del/VeloxGet" alt="MIT license"></a>
 </p>
 
