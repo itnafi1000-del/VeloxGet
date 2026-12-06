@@ -50,14 +50,14 @@ export function NetworksMenu({
             type="button"
             variant="secondary"
             aria-label={networkLabel}
-            className="min-w-8 gap-1.5 px-2 text-[13px] md:gap-2.5 md:px-3"
+            className="min-h-[36px] min-w-[36px] gap-1.5 px-2 text-[13px] md:gap-2.5 md:px-3"
           />
         }
       >
         {interfaces.length === 0 ? (
-          <CircleOff className="size-3.5 text-[var(--color-danger)]" aria-hidden />
+          <CircleOff className="size-3.5 text-[var(--color-danger)]" aria-hidden="true" />
         ) : (
-          <span className="flex gap-1" aria-hidden>
+          <span className="flex gap-1" aria-hidden="true">
             {interfaces.slice(0, 4).map((iface) => (
               <span
                 key={iface.id}
@@ -79,9 +79,9 @@ export function NetworksMenu({
             )}
           </>
         )}
-        <ChevronDown className="hidden size-3.5 text-muted-foreground md:block" />
+        <ChevronDown aria-hidden="true" className="hidden size-3.5 text-muted-foreground md:block" />
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-[340px] gap-0 p-0">
+      <PopoverContent align="end" aria-label="Networks" className="w-[340px] gap-0 p-0">
         <div className="border-b-[0.5px] border-border px-4 py-3 text-[14px] font-semibold">
           Networks
         </div>
@@ -102,7 +102,11 @@ export function NetworksMenu({
               // the pencil and the badge sit above it and do their own thing.
               className="group relative grid grid-cols-[8px_minmax(0,1fr)_auto_16px] items-center gap-x-3 gap-y-1 border-b-[0.5px] border-border px-4 py-3 hover:bg-muted"
             >
-              <span className="size-2 rounded-full" style={{ background: visual.solid }} />
+              <span
+                aria-hidden="true"
+                className="size-2 rounded-full"
+                style={{ background: visual.solid }}
+              />
               <div className="flex min-w-0 items-center gap-1.5">
                 <span className="truncate text-[13.5px] font-medium">{visual.name}</span>
                 <span className="relative z-10 flex">
@@ -134,13 +138,13 @@ export function NetworksMenu({
               <button
                 type="button"
                 aria-label={`${visual.name} limits`}
-                className="text-muted-foreground outline-none group-hover:text-foreground after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
+                className="min-h-[28px] min-w-[28px] text-muted-foreground outline-none group-hover:text-foreground focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset after:absolute after:inset-0"
                 onClick={() => {
                   setOpen(false)
                   onOpenLimits(iface.id)
                 }}
               >
-                <ChevronRight className="size-4" />
+                <ChevronRight aria-hidden="true" className="size-4" />
               </button>
               {/* A line per limit set on it, as short as it can be said; none, and the row is one
                   line. "Limit", not "Max": a max reads as what the network can do. */}
@@ -155,7 +159,16 @@ export function NetworksMenu({
                   style={reached ? { color: 'var(--color-danger)' } : undefined}
                 >
                   <span className="shrink-0">{formatDataUsage(used, dataLimit)}</span>
-                  <span className="h-1 min-w-0 flex-1 overflow-hidden rounded-full bg-foreground/10">
+                  <span
+                    role="progressbar"
+                    aria-label={`${visual.name} data usage`}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={
+                      dataLimit > 0 ? Math.min(100, Math.round((used / dataLimit) * 100)) : 0
+                    }
+                    className="h-1 min-w-0 flex-1 overflow-hidden rounded-full bg-foreground/10"
+                  >
                     <span
                       className="block h-full rounded-full"
                       style={{
@@ -171,7 +184,7 @@ export function NetworksMenu({
         })}
         <button
           type="button"
-          className="px-4 py-3 text-[13px] font-medium text-primary hover:underline"
+          className="min-h-[44px] w-full px-4 py-3 text-left text-[13px] font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
           onClick={() => {
             setOpen(false)
             onOpenLimits(null)

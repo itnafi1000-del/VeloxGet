@@ -10,13 +10,13 @@ export function ScreenFooter({
   children: React.ReactNode
 }): React.JSX.Element {
   return (
-    <div
+    <footer
       className={cn(
         'velox-glass flex shrink-0 items-center gap-3 border-t border-t-[var(--footer-border)] px-5 py-2',
         className
       )}
     >
       {children}
-    </div>
+    </footer>
   )
 }

@@ -79,20 +79,33 @@ export function FixLinkDialog({
             void handleFix()
           }}
         >
+          <label htmlFor="fix-link-url" className="sr-only">
+            New link
+          </label>
           <Input
+            id="fix-link-url"
             autoFocus
-            aria-label="New link"
             placeholder="https://…"
             value={url}
             onChange={(event) => setUrl(event.target.value)}
-            className="font-mono"
+            className="min-h-[36px] font-mono"
           />
-          {error && <div className="text-[12px] text-[var(--color-danger)]">{error}</div>}
+          {error && (
+            <div role="alert" className="text-[12px] text-[var(--color-danger)]">
+              {error}
+            </div>
+          )}
           <DialogFooter>
-            <Button type="button" variant="secondary" disabled={fixing} onClick={close}>
+            <Button
+              type="button"
+              variant="secondary"
+              className="min-h-[36px]"
+              disabled={fixing}
+              onClick={close}
+            >
               Cancel
             </Button>
-            <Button type="submit" disabled={fixing || !url.trim()}>
+            <Button type="submit" className="min-h-[36px]" disabled={fixing || !url.trim()}>
               {fixing ? 'Checking' : force ? 'Resume download' : 'Continue download'}
             </Button>
           </DialogFooter>

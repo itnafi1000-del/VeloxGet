@@ -138,9 +138,12 @@ export function NetworkEditPopover({
                     variant="ghost"
                     size="icon-xs"
                     aria-label={`Edit ${visual.name}`}
-                    className={cn('shrink-0 text-muted-foreground', className)}
+                    className={cn(
+                      "relative min-h-[28px] min-w-[28px] shrink-0 text-muted-foreground after:absolute after:-inset-2 after:content-['']",
+                      className
+                    )}
                   >
-                    <Pencil className="size-3" />
+                    <Pencil aria-hidden="true" className="size-3" />
                   </Button>
                 )
               }
@@ -171,13 +174,19 @@ export function NetworkEditPopover({
             placeholder={osName}
             maxLength={MAX_NETWORK_NAME_LENGTH}
             autoFocus={!defaultFocusProxy}
-            className="rounded-[6px] border border-input bg-background px-[9px] py-1.5 font-sans text-[12px] leading-[1.3] font-medium text-foreground outline-none focus-visible:border-ring"
+            className="min-h-[32px] rounded-[6px] border border-input bg-background px-[9px] py-1.5 font-sans text-[12px] leading-[1.3] font-medium text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring"
           />
         </div>
 
         <div className="flex flex-col gap-[6px]">
-          <span className={fieldLabelClass}>Color</span>
-          <div className="flex items-center justify-between px-1 py-1">
+          <span id={`network-color-label-${interfaceId}`} className={fieldLabelClass}>
+            Color
+          </span>
+          <div
+            role="group"
+            aria-labelledby={`network-color-label-${interfaceId}`}
+            className="flex items-center justify-between px-1 py-1"
+          >
             {NETWORK_COLOR_SWATCHES.map((swatch) => {
               const isSelected = draftColorId === swatch.id
               return (
@@ -189,7 +198,7 @@ export function NetworkEditPopover({
                         onClick={() => setDraftColorId(swatch.id)}
                         aria-label={swatch.label}
                         aria-pressed={isSelected}
-                        className="size-6 shrink-0 rounded-full border-none p-[2px]"
+                        className="relative size-7 min-h-[28px] min-w-[28px] shrink-0 rounded-full border-none p-[2px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background after:absolute after:-inset-1.5 after:content-['']"
                       >
                         <span
                           className="block size-full rounded-full"
@@ -216,7 +225,7 @@ export function NetworkEditPopover({
         <div className="flex flex-col gap-2.5">
           <div className="flex items-center justify-between">
             <span className={fieldLabelClass}>Proxy</span>
-            <label className="group flex cursor-pointer items-center gap-1.5 select-none">
+            <label className="group relative flex min-h-[28px] cursor-pointer items-center gap-1.5 select-none after:absolute after:-inset-1 after:content-['']">
               <Checkbox
                 checked={proxyEnabled}
                 onCheckedChange={(checked) => setProxyEnabled(Boolean(checked))}
@@ -231,15 +240,22 @@ export function NetworkEditPopover({
             <div className="flex flex-col gap-2.5 pt-0.5">
               {/* Proxy Type Segmented Control */}
               <div className="flex flex-col gap-1">
-                <span className={fieldLabelClass}>Protocol</span>
-                <div className="grid grid-cols-4 gap-1 rounded-md bg-muted/50 p-0.5">
+                <span id={`proxy-protocol-label-${interfaceId}`} className={fieldLabelClass}>
+                  Protocol
+                </span>
+                <div
+                  role="group"
+                  aria-labelledby={`proxy-protocol-label-${interfaceId}`}
+                  className="grid grid-cols-4 gap-1 rounded-md bg-muted/50 p-0.5"
+                >
                   {PROXY_TYPES.map((t) => (
                     <button
                       key={t.id}
                       type="button"
+                      aria-pressed={proxyType === t.id}
                       onClick={() => setProxyType(t.id)}
                       className={cn(
-                        'rounded-[4px] py-1 text-center font-mono text-[10px] font-semibold transition-all',
+                        'min-h-[32px] rounded-[4px] py-1 text-center font-mono text-[10px] font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background',
                         proxyType === t.id
                           ? 'bg-background text-foreground shadow-xs'
                           : 'text-muted-foreground hover:text-foreground'
@@ -266,7 +282,7 @@ export function NetworkEditPopover({
                       if (event.key === 'Enter') close()
                     }}
                     placeholder="127.0.0.1"
-                    className="rounded-[6px] border border-input bg-background px-[9px] py-1.5 font-mono text-[11px] leading-[1.3] text-foreground outline-none focus-visible:border-ring placeholder:text-muted-foreground/50"
+                    className="min-h-[32px] rounded-[6px] border border-input bg-background px-[9px] py-1.5 font-mono text-[11px] leading-[1.3] text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring"
                   />
                 </div>
                 <div className="flex flex-col gap-1">
@@ -283,7 +299,7 @@ export function NetworkEditPopover({
                       if (event.key === 'Enter') close()
                     }}
                     placeholder={proxyType.startsWith('socks') ? '1080' : '8080'}
-                    className="rounded-[6px] border border-input bg-background px-[9px] py-1.5 font-mono text-[11px] leading-[1.3] text-foreground outline-none focus-visible:border-ring placeholder:text-muted-foreground/50"
+                    className="min-h-[32px] rounded-[6px] border border-input bg-background px-[9px] py-1.5 font-mono text-[11px] leading-[1.3] text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring"
                   />
                 </div>
               </div>
@@ -292,7 +308,7 @@ export function NetworkEditPopover({
               <div className="grid grid-cols-2 gap-2">
                 <div className="flex flex-col gap-1">
                   <label htmlFor={`proxy-user-${interfaceId}`} className={fieldLabelClass}>
-                    User <span className="text-[8px] font-normal lowercase opacity-70">(opt)</span>
+                    User <span className="text-[8px] font-normal lowercase">(opt)</span>
                   </label>
                   <input
                     id={`proxy-user-${interfaceId}`}
@@ -304,14 +320,13 @@ export function NetworkEditPopover({
                     }}
                     placeholder="username"
                     autoComplete="off"
-                    className="rounded-[6px] border border-input bg-background px-[9px] py-1.5 font-sans text-[11px] leading-[1.3] text-foreground outline-none focus-visible:border-ring placeholder:text-muted-foreground/50"
+                    className="min-h-[32px] rounded-[6px] border border-input bg-background px-[9px] py-1.5 font-sans text-[11px] leading-[1.3] text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring"
                   />
                 </div>
                 <div className="flex flex-col gap-1">
                   <div className="flex items-center justify-between">
                     <label htmlFor={`proxy-pass-${interfaceId}`} className={fieldLabelClass}>
-                      Password{' '}
-                      <span className="text-[8px] font-normal lowercase opacity-70">(opt)</span>
+                      Password <span className="text-[8px] font-normal lowercase">(opt)</span>
                     </label>
                     {savedPassword && proxyType !== 'socks4' && (
                       <button
@@ -321,7 +336,7 @@ export function NetworkEditPopover({
                           setProxyPassword('')
                         }}
                         aria-label="Clear saved password"
-                        className="rounded-[3px] font-sans text-[10px] leading-none text-muted-foreground outline-none hover:text-foreground focus-visible:text-foreground focus-visible:underline"
+                        className="relative min-h-[24px] rounded-[3px] px-1 font-sans text-[10px] leading-none text-muted-foreground outline-none hover:text-foreground focus-visible:text-foreground focus-visible:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring after:absolute after:-inset-2 after:content-['']"
                       >
                         Clear
                       </button>
@@ -341,7 +356,7 @@ export function NetworkEditPopover({
                     autoComplete="off"
                     disabled={proxyType === 'socks4'}
                     className={cn(
-                      'rounded-[6px] border border-input bg-background px-[9px] py-1.5 font-sans text-[11px] leading-[1.3] text-foreground outline-none focus-visible:border-ring placeholder:text-muted-foreground/50',
+                      'min-h-[32px] rounded-[6px] border border-input bg-background px-[9px] py-1.5 font-sans text-[11px] leading-[1.3] text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring',
                       proxyType === 'socks4' && 'cursor-not-allowed bg-muted/40 opacity-50'
                     )}
                   />
@@ -367,7 +382,7 @@ export function NetworkEditPopover({
         </div>
 
         <div className="flex justify-end pt-1">
-          <Button type="button" size="xs" onClick={close}>
+          <Button type="button" size="sm" className="min-h-[36px]" onClick={close}>
             Done
           </Button>
         </div>

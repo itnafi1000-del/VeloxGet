@@ -30,7 +30,7 @@ import {
 } from './ui/alert-dialog'
 import { Alert, AlertDescription } from './ui/alert'
 import { Button } from './ui/button'
-import { Dialog, DialogContent, DialogTitle } from './ui/dialog'
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from './ui/dialog'
 import { Input } from './ui/input'
 import { Switch } from './ui/switch'
 import { ToggleGroup, ToggleGroupItem } from './ui/toggle-group'
@@ -173,7 +173,7 @@ function LimitChoice({
   }
   return (
     <div role="radiogroup" aria-label={label} className="flex flex-col gap-2">
-      <label className="flex w-fit items-center gap-2.5 text-[13px]">
+      <label className="flex min-h-[36px] w-fit items-center gap-2.5 text-[13px]">
         <input
           type="radio"
           name={name}
@@ -182,18 +182,18 @@ function LimitChoice({
             if (value !== undefined) setLastValue(value)
             onChange(undefined)
           }}
-          className="size-4 accent-[var(--color-accent)]"
+          className="relative size-4 accent-[var(--color-accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background after:absolute after:-inset-2.5 after:content-['']"
         />
         No limit
       </label>
       <div className="flex flex-wrap items-center gap-2.5">
-        <label className="flex items-center gap-2.5 text-[13px]">
+        <label className="flex min-h-[36px] items-center gap-2.5 text-[13px]">
           <input
             type="radio"
             name={name}
             checked={enabled}
             onChange={() => onChange(lastValue)}
-            className="size-4 accent-[var(--color-accent)]"
+            className="relative size-4 accent-[var(--color-accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background after:absolute after:-inset-2.5 after:content-['']"
           />
           Limit to
         </label>
@@ -296,6 +296,7 @@ function GeneralPage({
             type="button"
             variant="secondary"
             size="sm"
+            className="min-h-[36px]"
             onClick={async () => {
               const chosen = await window.plexo.chooseDestinationFolder(effectiveDestinationDir)
               if (chosen) change({ defaultDestinationDir: chosen })
@@ -308,6 +309,7 @@ function GeneralPage({
               type="button"
               variant="ghost"
               size="sm"
+              className="min-h-[36px]"
               onClick={() => change({ defaultDestinationDir: undefined })}
             >
               Reset to default
@@ -338,9 +340,13 @@ function GeneralPage({
             label="Slow mode speed"
             onChange={(slowModeSpeed) => change({ slowModeSpeed })}
           />
-          <label className="ml-auto flex items-center gap-2 text-[13px]">
+          <label className="ml-auto flex min-h-[36px] items-center gap-2 text-[13px]">
             Enabled
-            <Switch checked={slowMode} onCheckedChange={(slowMode) => change({ slowMode })} />
+            <Switch
+              aria-label="Enable slow mode"
+              checked={slowMode}
+              onCheckedChange={(slowMode) => change({ slowMode })}
+            />
           </label>
         </div>
       </section>
@@ -354,11 +360,12 @@ function GeneralPage({
               type="button"
               variant="ghost"
               size="icon-sm"
+              className="relative min-h-[36px] min-w-[36px] after:absolute after:-inset-1 after:content-['']"
               aria-label="Decrease simultaneous downloads"
               disabled={downloadsAtOnce <= DOWNLOADS_AT_ONCE.min}
               onClick={() => change({ downloadsAtOnce: downloadsAtOnce - 1 })}
             >
-              <Minus />
+              <Minus aria-hidden="true" />
             </Button>
             <output
               aria-label="Downloads at once"
@@ -370,11 +377,12 @@ function GeneralPage({
               type="button"
               variant="ghost"
               size="icon-sm"
+              className="relative min-h-[36px] min-w-[36px] after:absolute after:-inset-1 after:content-['']"
               aria-label="Increase simultaneous downloads"
               disabled={downloadsAtOnce >= DOWNLOADS_AT_ONCE.max}
               onClick={() => change({ downloadsAtOnce: downloadsAtOnce + 1 })}
             >
-              <Plus />
+              <Plus aria-hidden="true" />
             </Button>
           </div>
           at the same time
@@ -388,6 +396,7 @@ function GeneralPage({
         <Button
           variant="secondary"
           size="sm"
+          className="min-h-[36px]"
           disabled={atDefaults}
           onClick={() => setConfirmReset(true)}
         >
@@ -505,7 +514,7 @@ function NetworkPage({
             className="bg-secondary p-0.5"
           >
             {DATA_LIMIT_PERIODS.map((entry) => (
-              <ToggleGroupItem key={entry.value} value={entry.value}>
+              <ToggleGroupItem key={entry.value} value={entry.value} className="min-h-[32px] px-2.5">
                 {entry.label}
               </ToggleGroupItem>
             ))}
@@ -529,6 +538,7 @@ function NetworkPage({
         <Button
           variant="secondary"
           size="sm"
+          className="min-h-[36px]"
           disabled={busy || used === 0}
           onClick={() => setReset('usage')}
         >
@@ -537,6 +547,7 @@ function NetworkPage({
         <Button
           variant="secondary"
           size="sm"
+          className="min-h-[36px]"
           disabled={busy || (preference?.speedLimit === undefined && dataLimit === undefined)}
           onClick={() => setReset('limits')}
         >
@@ -622,7 +633,7 @@ function UsenetPage({
             ? 'NZB links and files download from your news server, once it’s set up.'
             : 'NZB links and files download from your news server. When off, an NZB link downloads as a plain file.'}
         </p>
-        <label className="flex w-fit items-center gap-2 text-[13px]">
+        <label className="flex min-h-[36px] w-fit items-center gap-2 text-[13px]">
           Enabled
           <Switch
             aria-label="Usenet downloads"
@@ -646,6 +657,7 @@ function UsenetPage({
             type="button"
             variant="secondary"
             size="sm"
+            className="min-h-[36px]"
             disabled={server === undefined}
             onClick={() => setEditing('server')}
           >
@@ -666,6 +678,7 @@ function UsenetPage({
             type="button"
             variant="secondary"
             size="sm"
+            className="min-h-[36px]"
             // It backs up the news server: nothing to back up until there is one.
             disabled={!server}
             onClick={() => setEditing('backup')}
@@ -677,6 +690,7 @@ function UsenetPage({
               type="button"
               variant="secondary"
               size="sm"
+              className="min-h-[36px]"
               // A failure from a remove that was then cancelled is old news.
               onClick={() => {
                 setError(null)
@@ -769,9 +783,17 @@ function UsageBar({
 }): React.JSX.Element {
   const reached = used >= limit
   const color = reached ? 'var(--color-danger)' : 'var(--color-wifi)'
+  const percent = limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0
   return (
     <div className="flex items-center gap-3">
-      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
+      <div
+        role="progressbar"
+        aria-label="Data limit usage"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={percent}
+        className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted"
+      >
         <div
           className="h-full rounded-full"
           style={{ width: `${Math.min(100, (used / limit) * 100)}%`, background: color }}
@@ -962,9 +984,13 @@ function LimitsEditor({
       type="button"
       aria-current={page === key ? 'page' : undefined}
       onClick={() => onPageChange(key)}
-      className="flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:bg-primary/10"
+      className="flex min-h-[36px] w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left outline-none hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background aria-[current=page]:bg-primary/10"
     >
-      <span className="mt-1.5 size-2 shrink-0 rounded-full" style={{ background: dot }} />
+      <span
+        aria-hidden="true"
+        className="mt-1.5 size-2 shrink-0 rounded-full"
+        style={{ background: dot }}
+      />
       <span className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="truncate text-[13.5px] font-medium">{name}</span>
         {/* A line per fact, each cut off rather than wrapped: the sidebar is narrow. */}
@@ -984,9 +1010,16 @@ function LimitsEditor({
     <>
       <div className="flex items-center border-b-[0.5px] border-border px-4 py-3">
         <DialogTitle className="text-[16px] font-semibold">Settings</DialogTitle>
+        <DialogDescription className="sr-only">
+          Configure download speed limits, data limits, download schedule, Usenet server, privacy,
+          and update settings.
+        </DialogDescription>
       </div>
       <div className="flex min-h-0 flex-1">
-        <nav className="flex w-[190px] shrink-0 flex-col gap-0.5 overflow-y-auto border-r-[0.5px] border-border p-2">
+        <nav
+          aria-label="Settings sections"
+          className="flex w-[190px] shrink-0 flex-col gap-0.5 overflow-y-auto border-r-[0.5px] border-border p-2"
+        >
           <div className={navLabelClass}>General</div>
           {navItem(null, 'var(--text-secondary)', 'All downloads', [
             slowMode
@@ -1065,10 +1098,21 @@ function LimitsEditor({
         </div>
       )}
       <div className="flex items-center justify-end gap-2 border-t-[0.5px] border-border px-4 py-2">
-        <Button type="button" variant="secondary" onClick={onClose} disabled={saving}>
+        <Button
+          type="button"
+          variant="secondary"
+          className="min-h-[36px]"
+          onClick={onClose}
+          disabled={saving}
+        >
           Cancel
         </Button>
-        <Button type="button" disabled={!valid || saving} onClick={() => void save()}>
+        <Button
+          type="button"
+          className="min-h-[36px]"
+          disabled={!valid || saving}
+          onClick={() => void save()}
+        >
           {saving ? 'Saving…' : 'Save'}
         </Button>
       </div>

@@ -27,7 +27,7 @@
 
   --text: #0f172a;
   --text-secondary: #475569;
-  --text-tertiary: #64748b;
+  --text-tertiary: #4b5563;
 
   --border: rgba(14, 116, 144, 0.16);
   --border-subtle: rgba(14, 116, 144, 0.08);
@@ -45,13 +45,13 @@
   --hero-border: #e2e4e8;
 
   /* Network + brand palette — light-mode originals, adapted to sit on a white ground. */
-  --color-wifi: #1f8a70;
+  --color-wifi: #197c64;
   --color-wifi-bg: #e6f6f2;
   --color-wifi-border: #b8e6dc;
   --color-wifi-text: #0e6b54;
   --color-wifi-onsolid: #ffffff;
 
-  --color-usb: #d97706;
+  --color-usb: #b45309;
   --color-usb-bg: #fef3c7;
   --color-usb-border: #fde68a;
   --color-usb-text: #92400e;
@@ -63,7 +63,7 @@
   --color-ethernet-text: #374984;
   --color-ethernet-onsolid: #ffffff;
 
-  --color-neutral: #6b7280;
+  --color-neutral: #525b68;
   --color-neutral-bg: #f3f4f6;
   --color-neutral-border: #e5e7eb;
   --color-neutral-text: #4b5563;
@@ -71,9 +71,9 @@
 
   /* Network colors a user can pick (theme.ts NETWORK_COLOR_SWATCHES): deep enough on white for a
      white glyph, as the kinds' are. Teal, amber and steel are the kinds' own. */
-  --swatch-teal: #1f8a70;
+  --swatch-teal: #197c64;
   --swatch-teal-onsolid: #ffffff;
-  --swatch-amber: #d97706;
+  --swatch-amber: #b45309;
   --swatch-amber-onsolid: #ffffff;
   --swatch-steel: #4f64a5;
   --swatch-steel-onsolid: #ffffff;
@@ -81,18 +81,18 @@
   --swatch-rose-onsolid: #ffffff;
   --swatch-violet: #6c5ac4;
   --swatch-violet-onsolid: #ffffff;
-  --swatch-lime: #5b8a1e;
+  --swatch-lime: #4d7c0f;
   --swatch-lime-onsolid: #ffffff;
   --swatch-cyan: #0e7d93;
   --swatch-cyan-onsolid: #ffffff;
-  --swatch-coral: #c4572a;
+  --swatch-coral: #b94a1f;
   --swatch-coral-onsolid: #ffffff;
 
-  --color-accent: #0284c7;
+  --color-accent: #0369a1;
   --color-accent-onsolid: #ffffff;
-  --color-success: #0d9488;
+  --color-success: #0d6860;
 
-  --color-danger: #dc2626;
+  --color-danger: #b91c1c;
   --color-danger-bg: #fef2f2;
   --color-danger-border: #fecaca;
 
@@ -152,7 +152,7 @@
 
     --text: #eef6ff;
     --text-secondary: #9bb7d8;
-    --text-tertiary: #6e8cb3;
+    --text-tertiary: #8aa7cc;
 
     --border: rgba(56, 189, 248, 0.16);
     --border-subtle: rgba(56, 189, 248, 0.08);
@@ -184,7 +184,7 @@
     --color-ethernet-text: #93c5fd;
     --color-ethernet-onsolid: #07152e;
 
-    --color-neutral: #7e9bbd;
+    --color-neutral: #8ca9cb;
     --color-neutral-bg: rgba(126, 155, 189, 0.12);
     --color-neutral-border: rgba(126, 155, 189, 0.26);
     --color-neutral-text: #b8cde6;
@@ -199,7 +199,7 @@
     --swatch-rose: #f43f5e;
     --swatch-rose-onsolid: #24060c;
     --swatch-violet: #8b5cf6;
-    --swatch-violet-onsolid: #160c29;
+    --swatch-violet-onsolid: #0f071f;
     --swatch-lime: #84cc16;
     --swatch-lime-onsolid: #131f04;
     --swatch-cyan: #06d6f2;
@@ -247,6 +247,11 @@
 
   button {
     font: inherit;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
   }
 
   /* A desktop app: controls keep the arrow, as native ones do; no pointing hand anywhere. */

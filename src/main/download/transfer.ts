@@ -7,8 +7,10 @@ import type {
   NzbDownloadState,
   NzbSegmentState,
   ProxyConfig,
+  SmartMediaDownloadState,
   StartHttpDownloadRequest,
   StartNzbDownloadRequest,
+  StartSmartMediaDownloadRequest,
   StartTelegramDownloadRequest,
   StartTorrentDownloadRequest,
   TelegramDownloadState,
@@ -18,6 +20,7 @@ import type {
 import type { NetworkMonitor } from '../network/interfaces'
 import type { Limits } from '../network/limits'
 import type { DownloadFile } from './downloadFile'
+import type { SmartMediaDestination } from './engines/smartMediaDestination'
 import type { NzbDestination } from './nzb/nzbDestination'
 import type { TorrentDestination } from './torrent/torrentDestination'
 
@@ -92,8 +95,21 @@ export interface NzbTransferTarget extends TransferTargetBase {
   meters: Meters
 }
 
+export interface SmartMediaTransferTarget extends TransferTargetBase {
+  file: SmartMediaDestination
+  state: SmartMediaDownloadState
+  requestPayload: StartSmartMediaDownloadRequest
+  blocks: HttpBlockState[]
+  /** What the engine worker, and each network, has received (see updateSpeeds). */
+  meters: Meters
+}
+
 export type TransferTarget =
-  HttpTransferTarget | TorrentTransferTarget | TelegramTransferTarget | NzbTransferTarget
+  | HttpTransferTarget
+  | TorrentTransferTarget
+  | TelegramTransferTarget
+  | NzbTransferTarget
+  | SmartMediaTransferTarget
 
 /** What a transfer asks of the manager. */
 export interface TransferHost {
@@ -270,7 +286,7 @@ export function clearSpeeds(state: DownloadState): void {
   state.speedBytesPerSec = 0
   state.timeLeftSeconds = undefined
   const connections =
-    state.kind === 'http' || state.kind === 'nzb'
+    state.kind === 'http' || state.kind === 'nzb' || state.kind === 'smart-media'
       ? state.streams
       : state.kind === 'telegram'
         ? state.readers

@@ -117,13 +117,15 @@ function RemoveDialogBody({
             {error}
           </p>
         )}
-        <AlertDialogCancel disabled={busy}>{dismiss}</AlertDialogCancel>
+        <AlertDialogCancel className="min-h-[36px]" disabled={busy}>
+          {dismiss}
+        </AlertDialogCancel>
         <AlertDialogAction
           disabled={busy || count === 0}
-          className={buttonVariants({
+          className={`${buttonVariants({
             variant: destructive ? 'destructive' : 'default',
             size: 'sm'
-          })}
+          })} min-h-[36px]`}
           onClick={(event) => {
             // Stays open until the removal is done, and open if it fails.
             event.preventDefault()

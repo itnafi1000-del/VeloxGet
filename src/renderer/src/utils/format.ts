@@ -5,6 +5,8 @@ import type {
   FinishedDownload,
   HttpDownloadNetwork,
   HttpDownloadState,
+  SmartMediaCategory,
+  SmartMediaPhase,
   SpeedUnit,
   TorrentDownloadNetwork,
   TorrentDownloadState
@@ -157,9 +159,13 @@ export function fileNameFromPath(path: string): string {
 }
 
 /** Short uppercase file-type badge from a name's extension, e.g. "Xcode_16.2.xip" -> "XIP", "photo.jpeg" -> "JPEG". */
-/** A download that is a folder: a torrent's, or an NZB's, of its files. */
+/** A download that is a folder: a torrent's, an NZB's, or a multi-file smart-media download. */
 export function isFolder(download: DownloadState | FinishedDownload): boolean {
-  return (download.kind === 'torrent' && download.folder) || download.kind === 'nzb'
+  return (
+    (download.kind === 'torrent' && download.folder) ||
+    download.kind === 'nzb' ||
+    (download.kind === 'smart-media' && !!download.folder)
+  )
 }
 
 export function fileExtensionBadge(fileName: string): string {
@@ -184,18 +190,26 @@ export function formatWhen(time: number, now: number): string {
   return date.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
-/** What Plexo can download: a web link, a magnet link, or a .torrent or .nzb file on this
+/** What VeloxGet can download: a web link, a magnet link, a cloud remote, or a .torrent/.nzb/.metalink/.meta4 file on this
  * computer. */
 export function acceptedLink(text: string): string | null {
   const link = text.trim()
-  if (/^(https?:\/\/|magnet:\?)/i.test(link)) return link
+  if (/^(https?:\/\/|magnet:\?|rclone:\/\/)/i.test(link)) return link
   const file = link.startsWith('"') && link.endsWith('"') ? link.slice(1, -1) : link
-  if (/^(\/(?![\\/])|[a-z]:[\\/]).*\.(torrent|nzb)$/i.test(file)) return file
+  if (/^(\/(?![\\/])|[a-z]:[\\/]).*\.(torrent|nzb|metalink|meta4)$/i.test(file)) return file
   return null
 }
 
 /** Where a link's download comes from, in a word: its host. */
 export function sourceOf(url: string): string {
+  if (/^rclone:\/\//i.test(url)) {
+    const rest = url.slice('rclone://'.length)
+    const colon = rest.indexOf(':')
+    const slash = rest.indexOf('/')
+    const end =
+      colon >= 0 && (slash < 0 || colon < slash) ? colon : slash >= 0 ? slash : rest.length
+    return rest.slice(0, end) || url
+  }
   try {
     return new URL(url).host
   } catch {
@@ -232,7 +246,7 @@ export interface TorrentNetworkGroup extends TorrentDownloadNetwork {
 export type NetworkGroup = HttpNetworkGroup | TorrentNetworkGroup
 
 export function groupByNetwork(download: DownloadState): NetworkGroup[] {
-  if (download.kind === 'http' || download.kind === 'nzb') {
+  if (download.kind === 'http' || download.kind === 'nzb' || download.kind === 'smart-media') {
     return download.networks.map((network) => ({
       ...network,
       streams: download.streams.filter((stream) => stream.interfaceId === network.id)
@@ -301,4 +315,28 @@ export { describeError }
  * just repeat the same 416 forever. */
 export function linkExpired(download: DownloadState): boolean {
   return download.kind === 'http' && download.status === 'error' && linkRefused(download.error)
+}
+
+const SMART_MEDIA_CATEGORY_LABELS: Record<SmartMediaCategory, string> = {
+  video: 'Video',
+  audio: 'Music',
+  gallery: 'Gallery',
+  stream: 'Stream',
+  cloud: 'Cloud'
+}
+
+export function smartMediaCategoryLabel(category: SmartMediaCategory): string {
+  return SMART_MEDIA_CATEGORY_LABELS[category]
+}
+
+const SMART_MEDIA_PHASE_LABELS: Record<SmartMediaPhase, string> = {
+  probing: 'Preparing…',
+  downloading: 'Downloading…',
+  merging: 'Merging audio & video…',
+  processing: 'Processing…',
+  completed: 'Completed'
+}
+
+export function smartMediaPhaseLabel(phase: SmartMediaPhase): string {
+  return SMART_MEDIA_PHASE_LABELS[phase]
 }

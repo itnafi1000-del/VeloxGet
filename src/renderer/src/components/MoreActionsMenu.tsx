@@ -38,8 +38,9 @@ export function MoreActionsMenu({
                   variant="secondary"
                   aria-label="More actions"
                   disabled={disabled}
+                  className="relative min-h-[36px] min-w-[36px] after:absolute after:-inset-1 after:content-['']"
                 >
-                  <Ellipsis />
+                  <Ellipsis aria-hidden="true" />
                 </Button>
               }
             />
@@ -57,9 +58,14 @@ export function MoreActionsMenu({
                 <DropdownMenuItem
                   key={id}
                   variant={meta.destructive ? 'destructive' : 'default'}
+                  className={
+                    meta.destructive
+                      ? 'min-h-[36px]'
+                      : 'min-h-[36px] focus:bg-muted focus:text-foreground data-highlighted:bg-muted data-highlighted:text-foreground'
+                  }
                   onClick={() => void perform(id, targets)}
                 >
-                  <meta.icon aria-hidden />
+                  <meta.icon aria-hidden="true" />
                   {menuLabel(id, targets)}
                 </DropdownMenuItem>
               )

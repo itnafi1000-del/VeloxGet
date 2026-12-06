@@ -128,3 +128,28 @@ export async function claimDestinationPath(
     return true
   })
 }
+
+/**
+ * Reserves a smart-media download by exclusively creating `<final name>.plexo` as a staging
+ * directory (never a regular file, so engines can write staged media inside it). Returns the
+ * derived final `destinationPath`.
+ */
+export async function reserveSmartMediaStagingDir(
+  directory: string,
+  fileName: string
+): Promise<string> {
+  return claimName(
+    directory,
+    fileName,
+    { suffix: '.plexo', extension: true },
+    async (candidate) => {
+      const stagingDir = `${candidate}.plexo`
+      await mkdir(stagingDir)
+      if (!(await pathExists(candidate))) {
+        return true
+      }
+      await rm(stagingDir, { recursive: true, force: true })
+      return false
+    }
+  )
+}

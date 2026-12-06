@@ -1,15 +1,18 @@
 import type { DownloadState, FinishedDownload, NzbFileState, NzbPostProcess } from '@shared/types'
 import { AlertTriangle, Info } from 'lucide-react'
+import { ColorBadge } from '../components/ColorBadge'
 import { HeroBand } from '../components/HeroBand'
 import { DetailHeader } from '../components/DetailHeader'
 import { ThroughputChart } from '../components/ThroughputChart'
 import { useNetworkVisuals } from '../hooks/useNetworkVisuals'
 import { useAppStore } from '../store/useAppStore'
+import { KIND_PALETTE } from '../theme'
 import {
   describeFileCount,
   dirnameOf,
   formatBytes,
   formatDuration,
+  smartMediaCategoryLabel,
   toDisplayPath,
   wantedBytes
 } from '../utils/format'
@@ -117,6 +120,12 @@ export function CompleteScreen({
           download.postProcess
         )
       : null
+  const smartMediaItemCount =
+    download.kind === 'smart-media' &&
+    download.downloadedFiles &&
+    download.downloadedFiles.length > 1
+      ? download.downloadedFiles.length
+      : null
 
   return (
     <div className="flex h-full flex-col bg-background">
@@ -139,11 +148,24 @@ export function CompleteScreen({
             </svg>
           </div>
           <div className="min-w-0 flex-1">
-            <div className="truncate font-sans text-[16px] leading-[1.2] font-bold">
-              {download.fileName}
+            <div className="flex min-w-0 items-center gap-2">
+              <h1 className="truncate font-sans text-[16px] leading-[1.2] font-bold">
+                {download.fileName}
+              </h1>
+              {download.kind === 'smart-media' && (
+                <ColorBadge
+                  bg={KIND_PALETTE.wifi.bg}
+                  border={KIND_PALETTE.wifi.border}
+                  text={KIND_PALETTE.wifi.text}
+                  className="h-4 shrink-0 rounded-[3.5px] px-[6px] font-mono text-[9.5px] font-semibold tracking-[0.08em] uppercase"
+                >
+                  {smartMediaCategoryLabel(download.category)}
+                </ColorBadge>
+              )}
             </div>
             <div className="mt-[5px] truncate font-mono text-[11.5px] leading-[1.3] text-muted-foreground">
               {files && `${describeFileCount(files.chosen, files.total)} · `}
+              {smartMediaItemCount !== null && `${smartMediaItemCount} items · `}
               {formatBytes(finalSize)} ·{' '}
               {missing
                 ? 'moved or deleted since'
@@ -172,9 +194,9 @@ export function CompleteScreen({
           className={`mx-5 mt-[18px] flex items-start gap-2 rounded-[9px] border-[0.5px] border-border bg-card px-3 py-2.5 text-[12.5px] leading-snug ${note.warning ? 'text-[var(--color-danger)]' : 'text-[var(--text-secondary)]'}`}
         >
           {note.warning ? (
-            <AlertTriangle aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+            <AlertTriangle aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
           ) : (
-            <Info aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+            <Info aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
           )}
           {note.text}
         </div>
@@ -198,7 +220,7 @@ export function CompleteScreen({
               ? 'Peers'
               : download.kind === 'telegram'
                 ? 'Readers'
-                : download.kind === 'nzb'
+                : download.kind === 'nzb' || download.kind === 'smart-media'
                   ? 'Connections'
                   : 'Streams',
             value: String(
@@ -206,7 +228,9 @@ export function CompleteScreen({
                 ? download.peakPeers
                 : download.kind === 'telegram'
                   ? download.peakReaders
-                  : download.peakStreams
+                  : download.kind === 'smart-media'
+                    ? Math.max(1, download.peakStreams)
+                    : download.peakStreams
             )
           }
         ].map((stat, index) => (

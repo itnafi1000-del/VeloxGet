@@ -50,7 +50,38 @@ export interface NzbProbeResult extends ProbeResultBase {
   nzb: NzbInfo
 }
 
-export type ProbeResult = HttpProbeResult | TorrentProbeResult | NzbProbeResult
+export type SmartMediaCategory = 'video' | 'audio' | 'gallery' | 'stream' | 'cloud'
+
+export type SmartMediaEngine = 'video' | 'music' | 'gallery' | 'hls' | 'cloud' | 'aria2'
+
+export type SmartMediaPhase = 'probing' | 'downloading' | 'merging' | 'processing' | 'completed'
+
+export interface MediaFormatOption {
+  id: string
+  label: string
+  mediaKind: 'video' | 'audio'
+  ext: string
+  resolution?: string
+  estimatedBytes?: number | null
+}
+
+export interface SmartMediaProbeResult extends ProbeResultBase {
+  kind: 'smart-media'
+  category: SmartMediaCategory
+  engine: SmartMediaEngine
+  title: string
+  /** Inline data:image/... URL fetched safely in main (respects renderer CSP img-src 'self' data:). */
+  thumbnailUrl?: string
+  durationSec?: number
+  itemCount?: number
+  formats: MediaFormatOption[]
+}
+
+export type ProbeResult =
+  | HttpProbeResult
+  | TorrentProbeResult
+  | NzbProbeResult
+  | SmartMediaProbeResult
 
 /** How the check of a magnet link is going, while it's still going: `noPeersYet` once its first
  * search came back empty and it's looking a little longer. */
@@ -452,8 +483,32 @@ export interface NzbPostProcess {
   note?: string
 }
 
+export interface SmartMediaDownloadState extends DownloadStateBase {
+  kind: 'smart-media'
+  category: SmartMediaCategory
+  engine: SmartMediaEngine
+  mediaKind?: 'video' | 'audio'
+  phase: SmartMediaPhase
+  currentItem?: number
+  totalItems?: number
+  /** True when the completed smart-media output is a directory (e.g. multi-file gallery or playlist). */
+  folder?: boolean
+  /** Relative file paths inside `destinationPath` when `folder` is true, retained for safe trashing. */
+  downloadedFiles?: string[]
+  networks: HttpDownloadNetwork[]
+  streams: HttpStreamState[]
+  peakStreams: number
+  blocks: HttpBlockState[]
+  totalBlocks: number
+  blockSizeBytes: number
+}
+
 export type DownloadState =
-  HttpDownloadState | TorrentDownloadState | TelegramDownloadState | NzbDownloadState
+  | HttpDownloadState
+  | TorrentDownloadState
+  | TelegramDownloadState
+  | NzbDownloadState
+  | SmartMediaDownloadState
 
 /** A finished download as history keeps it: its state without the work units and connections,
  * which only a running download needs. */
@@ -462,13 +517,14 @@ export type FinishedDownload = (
   | Omit<TorrentDownloadState, 'pieces' | 'peers'>
   | Omit<TelegramDownloadState, 'blocks' | 'readers'>
   | Omit<NzbDownloadState, 'blocks' | 'streams'>
+  | Omit<SmartMediaDownloadState, 'blocks' | 'streams'>
 ) & {
   /** The blocks or pieces it was written in (a torrent's: those its chosen files needed; an
    * NZB's: its articles that came in). */
   unitsWritten: number
   /** Set when listed: its file or folder is no longer where it was saved. */
   missing?: boolean
-  /** Chosen torrent files (or an NZB's files) relative to its destination folder, retained for
+  /** Chosen torrent files (or an NZB's / smart-media folder's files) relative to its destination folder, retained for
    * safe file removal. */
   downloadedFiles?: string[]
 }
@@ -501,8 +557,18 @@ export interface NzbDownloadUpdate {
   blocks: NzbSegmentState[]
 }
 
+export interface SmartMediaDownloadUpdate {
+  seq: number
+  state: Omit<SmartMediaDownloadState, 'blocks'>
+  blocks: HttpBlockState[]
+}
+
 export type DownloadUpdate =
-  HttpDownloadUpdate | TorrentDownloadUpdate | TelegramDownloadUpdate | NzbDownloadUpdate
+  | HttpDownloadUpdate
+  | TorrentDownloadUpdate
+  | TelegramDownloadUpdate
+  | NzbDownloadUpdate
+  | SmartMediaDownloadUpdate
 
 /** User customization for one physical network, keyed by NetworkInterfaceInfo.id — lets a
  * cryptic OS device name (e.g. "feth0") get a real label, and a color distinct from its
@@ -706,11 +772,22 @@ export interface StartNzbDownloadRequest extends StartDownloadRequestBase {
   nzbHash: string
 }
 
+export interface StartSmartMediaDownloadRequest extends StartDownloadRequestBase {
+  kind: 'smart-media'
+  category: SmartMediaCategory
+  engine: SmartMediaEngine
+  formatId?: string
+  mediaKind?: 'video' | 'audio'
+  title?: string
+  itemCount?: number
+}
+
 export type StartDownloadRequest =
   | StartHttpDownloadRequest
   | StartTorrentDownloadRequest
   | StartTelegramDownloadRequest
   | StartNzbDownloadRequest
+  | StartSmartMediaDownloadRequest
 
 /** The news server NZB downloads come from, as the window sees it: never its password. */
 export interface UsenetServer {

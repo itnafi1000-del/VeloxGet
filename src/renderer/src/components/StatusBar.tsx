@@ -19,34 +19,27 @@ function SpeedUnitToggle(): React.JSX.Element {
   const speedUnit = useAppStore((store) => store.speedUnit)
   const setSpeedUnit = useAppStore((store) => store.setSpeedUnit)
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <ToggleGroup
-            aria-label="Speed units"
-            value={[speedUnit]}
-            onValueChange={(values) => {
-              // Clicking the pressed one would unpress it; one unit is always on.
-              if (values[0] !== undefined) setSpeedUnit(values[0] as SpeedUnit)
-            }}
-            size="xs"
-            spacing={0.5}
-            className="h-[26px] rounded-[6px] border-[0.5px] border-border p-0.5 [-webkit-app-region:no-drag]"
-          >
-            {(['bytes', 'bits'] as const).map((unit) => (
-              <ToggleGroupItem
-                key={unit}
-                value={unit}
-                className="h-full rounded-[4px] px-1.5 font-mono text-[11px] font-medium text-muted-foreground aria-pressed:bg-background aria-pressed:text-foreground"
-              >
-                {unit === 'bytes' ? 'MB/s' : 'Mbps'}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
-        }
-      />
-      <TooltipContent>Speed units</TooltipContent>
-    </Tooltip>
+    <ToggleGroup
+      aria-label="Speed units"
+      value={[speedUnit]}
+      onValueChange={(values) => {
+        // Clicking the pressed one would unpress it; one unit is always on.
+        if (values[0] !== undefined) setSpeedUnit(values[0] as SpeedUnit)
+      }}
+      size="xs"
+      spacing={0.5}
+      className="h-[28px] rounded-[6px] border-[0.5px] border-border p-0.5 [-webkit-app-region:no-drag]"
+    >
+      {(['bytes', 'bits'] as const).map((unit) => (
+        <ToggleGroupItem
+          key={unit}
+          value={unit}
+          className="relative h-full rounded-[4px] px-1.5 font-mono text-[11px] font-medium text-muted-foreground after:absolute after:inset-x-0 after:-inset-y-2 after:content-[''] aria-pressed:bg-background aria-pressed:text-foreground"
+        >
+          {unit === 'bytes' ? 'MB/s' : 'Mbps'}
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
   )
 }
 
@@ -84,9 +77,13 @@ export function StatusBar(): React.JSX.Element {
         <Tooltip>
           <TooltipTrigger
             render={
-              <label className="flex items-center gap-2">
+              <label className="relative flex min-h-[28px] items-center gap-2 [-webkit-app-region:no-drag]">
                 Slow mode
-                <Switch checked={slowMode} onCheckedChange={setSlowMode} />
+                <Switch
+                  checked={slowMode}
+                  onCheckedChange={setSlowMode}
+                  className="relative after:absolute after:-inset-x-1 after:-inset-y-2 after:content-['']"
+                />
               </label>
             }
           />
@@ -101,9 +98,9 @@ export function StatusBar(): React.JSX.Element {
                 type="button"
                 aria-label="Settings"
                 onClick={() => openSettings()}
-                className="flex size-[26px] shrink-0 cursor-default items-center justify-center rounded-[6px] border-[0.5px] border-border bg-secondary text-[var(--text-secondary)] hover:text-foreground [-webkit-app-region:no-drag]"
+                className="relative flex size-[28px] min-h-[28px] min-w-[28px] shrink-0 cursor-default items-center justify-center rounded-[6px] border-[0.5px] border-border bg-secondary text-[var(--text-secondary)] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background after:absolute after:-inset-2 after:content-[''] [-webkit-app-region:no-drag]"
               >
-                <Settings className="size-3.5" />
+                <Settings aria-hidden="true" className="size-3.5" />
               </button>
             }
           />

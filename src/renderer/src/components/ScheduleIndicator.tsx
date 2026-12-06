@@ -16,10 +16,10 @@ export function ScheduleIndicator({ onClick }: { onClick: () => void }): React.J
             variant="secondary"
             size="icon"
             aria-label="Download schedule enabled"
-            className="text-primary"
+            className="relative min-h-[36px] min-w-[36px] text-primary after:absolute after:-inset-1 after:content-['']"
             onClick={onClick}
           >
-            <Clock3 />
+            <Clock3 aria-hidden="true" />
           </Button>
         }
       />

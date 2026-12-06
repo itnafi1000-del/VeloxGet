@@ -1,5 +1,17 @@
 import type { DownloadState, FinishedDownload } from '@shared/types'
-import { ChevronRight, Plus, Search, Send, X } from 'lucide-react'
+import {
+  ChevronRight,
+  Cloud,
+  Film,
+  Images,
+  Magnet,
+  Music,
+  Plus,
+  Search,
+  Send,
+  Wifi,
+  X
+} from 'lucide-react'
 import { cn } from 'cn'
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { DownloadContextMenu } from '../components/DownloadContextMenu'
@@ -13,6 +25,7 @@ import { networkStatusText } from '../components/NetworkRow'
 import { scheduleMessage, scheduleWindow } from '@shared/downloadSchedule'
 import { matchesSearch, searchTokens } from '@shared/downloadSearch'
 import { NetworksMenu } from '../components/NetworksMenu'
+import { ColorBadge } from '../components/ColorBadge'
 import { TorrentBadge } from '../components/TorrentBadge'
 import { UsenetBadge } from '../components/UsenetBadge'
 import { Button } from '../components/ui/button'
@@ -26,6 +39,7 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from '../components/ui/tooltip'
 import { useNetworkVisuals, type ResolveNetworkVisual } from '../hooks/useNetworkVisuals'
 import { useAppStore, type DownloadFilter } from '../store/useAppStore'
+import { KIND_PALETTE } from '../theme'
 import {
   describeError,
   fileExtensionBadge,
@@ -34,6 +48,8 @@ import {
   formatPercent,
   formatWhen,
   isFolder,
+  smartMediaCategoryLabel,
+  smartMediaPhaseLabel,
   sourceOf,
   wantedBytes
 } from '../utils/format'
@@ -91,6 +107,13 @@ function summaryOf(downloads: DownloadState[]): string {
 
 const groupLabelClass =
   'font-mono text-[10.5px] leading-none font-medium tracking-[0.18em] text-muted-foreground uppercase'
+
+const FILTER_HEADINGS: Record<DownloadFilter, string> = {
+  all: 'All downloads',
+  progress: 'Downloads in progress',
+  finished: 'Finished downloads',
+  failed: 'Downloads needing attention'
+}
 
 export function DownloadsScreen(): React.JSX.Element {
   const downloadsById = useAppStore((store) => store.downloads)
@@ -217,6 +240,7 @@ export function DownloadsScreen(): React.JSX.Element {
 
   return (
     <div className="flex h-full flex-col bg-background">
+      <h1 className="sr-only">{FILTER_HEADINGS[filter]}</h1>
       {chosen.length === 0 ? (
         <div className="relative flex h-12 shrink-0 items-center gap-2 border-b-[0.5px] border-border px-3 sm:gap-3 sm:px-5">
           <DownloadFilterMenu
@@ -234,10 +258,10 @@ export function DownloadsScreen(): React.JSX.Element {
             </div>
           )}
           <div className="flex-1" />
-          <div className="relative min-w-[140px] flex-1 max-w-60 min-[1200px]:absolute min-[1200px]:left-1/2 min-[1200px]:-translate-x-1/2">
+          <div className="relative min-w-[96px] flex-1 max-w-60 sm:min-w-[140px] min-[1200px]:absolute min-[1200px]:left-1/2 min-[1200px]:-translate-x-1/2">
             <InputGroup className="h-7 w-full border-border/70 bg-secondary/30">
               <InputGroupAddon align="inline-start">
-                <Search className="size-3.5 text-muted-foreground" />
+                <Search aria-hidden="true" className="size-3.5 text-muted-foreground" />
               </InputGroupAddon>
               <InputGroupInput
                 ref={searchInputRef}
@@ -255,7 +279,7 @@ export function DownloadsScreen(): React.JSX.Element {
                   }
                 }}
                 placeholder="Search downloads"
-                className="h-7 text-xs placeholder:text-muted-foreground/70"
+                className="h-7 text-xs placeholder:text-muted-foreground"
                 aria-label="Search downloads"
               />
               <InputGroupAddon align="inline-end">
@@ -267,11 +291,12 @@ export function DownloadsScreen(): React.JSX.Element {
                       searchInputRef.current?.focus()
                     }}
                     aria-label="Clear search"
+                    className="relative after:absolute after:-inset-1.5"
                   >
-                    <X className="size-3" />
+                    <X aria-hidden="true" className="size-3" />
                   </InputGroupButton>
                 ) : (
-                  <kbd className="hidden font-mono text-[10px] text-muted-foreground/60 select-none sm:inline-block">
+                  <kbd className="hidden font-mono text-[10px] text-muted-foreground select-none sm:inline-block">
                     {isMac ? '⌘F' : 'Ctrl+F'}
                   </kbd>
                 )}
@@ -294,7 +319,7 @@ export function DownloadsScreen(): React.JSX.Element {
                   aria-label="Telegram"
                   className="px-2.5"
                 >
-                  <Send className="size-3.5" />
+                  <Send aria-hidden="true" className="size-3.5" />
                   <span className="hidden lg:inline">Telegram</span>
                 </Button>
               }
@@ -302,7 +327,7 @@ export function DownloadsScreen(): React.JSX.Element {
             <TooltipContent>Telegram Saved Messages</TooltipContent>
           </Tooltip>
           <Button type="button" onClick={() => openNewDownload()}>
-            <Plus data-icon="inline-start" />
+            <Plus aria-hidden="true" data-icon="inline-start" />
             New download
           </Button>
         </div>
@@ -324,7 +349,7 @@ export function DownloadsScreen(): React.JSX.Element {
                   disabled={busy}
                   onClick={() => setSelected(new Set())}
                 >
-                  <X />
+                  <X aria-hidden="true" />
                 </Button>
               }
             />
@@ -366,11 +391,19 @@ export function DownloadsScreen(): React.JSX.Element {
         {groups.length === 0 &&
           (isSearching ? (
             <div role="status" className="flex flex-col items-center gap-2 px-5 py-16 text-center">
-              <Search className="size-8 stroke-[1.5] text-muted-foreground opacity-40" />
-              <p className="text-[16px] font-semibold">
+              <Search
+                aria-hidden="true"
+                className="size-8 stroke-[1.5] text-muted-foreground opacity-40"
+              />
+              <h2 className="text-[16px] font-semibold">
                 No downloads matching &ldquo;{searchQuery.trim()}&rdquo;
-              </p>
-              <Button type="button" variant="secondary" onClick={() => setSearchQuery('')}>
+              </h2>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => setSearchQuery('')}
+                className="min-h-9"
+              >
                 Clear search
               </Button>
             </div>
@@ -378,14 +411,19 @@ export function DownloadsScreen(): React.JSX.Element {
             <EmptyState />
           ) : (
             <div role="status" className="flex flex-col items-center gap-2 px-5 py-16 text-center">
-              <p className="text-[16px] font-semibold">
+              <h2 className="text-[16px] font-semibold">
                 {filter === 'progress'
                   ? 'No downloads in progress'
                   : filter === 'finished'
                     ? 'No finished downloads'
                     : 'No downloads need attention'}
-              </p>
-              <Button type="button" variant="secondary" onClick={() => setFilter('all')}>
+              </h2>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => setFilter('all')}
+                className="min-h-9"
+              >
                 Show all downloads
               </Button>
             </div>
@@ -415,7 +453,7 @@ export function DownloadsScreen(): React.JSX.Element {
                 {group.label === 'Finished' && history.length > 0 && !isSearching && (
                   <button
                     type="button"
-                    className="text-[12.5px] text-[var(--text-secondary)] hover:text-foreground"
+                    className="min-h-9 rounded-md px-2 text-[12.5px] text-[var(--text-secondary)] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     onClick={askClearFinished}
                   >
                     Clear finished list
@@ -456,6 +494,45 @@ const PLACEHOLDER_NETWORKS = [
 const PASTE_SHORTCUT = window.plexo.platform === 'darwin' ? '⌘V' : 'Ctrl+V'
 const NEW_SHORTCUT = window.plexo.platform === 'darwin' ? '⌘N' : 'Ctrl+N'
 
+const CAPABILITY_CARDS = [
+  {
+    icon: Film,
+    title: 'Video & Audio',
+    badge: '4K / MP3',
+    desc: 'YouTube, Facebook, TikTok, X, Vimeo & Twitch'
+  },
+  {
+    icon: Music,
+    title: 'Music & Playlists',
+    badge: 'Audio',
+    desc: 'Spotify tracks, albums, playlists & SoundCloud'
+  },
+  {
+    icon: Images,
+    title: 'Galleries & Reels',
+    badge: 'Bulk',
+    desc: 'Instagram, Pinterest, Reddit, Imgur & Pixiv'
+  },
+  {
+    icon: Wifi,
+    title: 'Multi-Network Boost',
+    badge: 'Turbo',
+    desc: 'Combine Wi-Fi, Ethernet & USB tethering speeds'
+  },
+  {
+    icon: Magnet,
+    title: 'Torrents & Usenet',
+    badge: 'P2P / NZB',
+    desc: 'Magnet links, .torrent files & Usenet .nzb'
+  },
+  {
+    icon: Cloud,
+    title: 'Streams, Cloud & TG',
+    badge: 'All-in-One',
+    desc: '.m3u8 / .mpd streams, rclone:// & Telegram'
+  }
+] as const
+
 /** Nothing listed yet: how to start one — or, with no network connected, how to get one. */
 function EmptyState(): React.JSX.Element {
   const noNetworks = useAppStore(
@@ -466,23 +543,29 @@ function EmptyState(): React.JSX.Element {
   const openTelegram = useAppStore((store) => store.openTelegram)
 
   return (
-    <div className="flex flex-col items-center gap-4 px-5 pt-16 pb-10 text-center">
+    <div className="flex flex-col items-center gap-4 px-5 pt-10 pb-8 text-center">
       <CombineDiagram networks={PLACEHOLDER_NETWORKS} muted />
       {noNetworks ? (
         <>
-          <div className="font-sans text-[16px] leading-[1.2] font-bold">No networks connected</div>
+          <h2 className="font-sans text-[16px] leading-[1.2] font-bold">No networks connected</h2>
           <div className="max-w-[380px] text-[12.5px] leading-[1.6] text-[var(--text-secondary)]">
             VeloxGet needs at least one active network. Join a Wi-Fi network, plug in Ethernet, or
             connect your phone using USB tethering.
           </div>
           <div className="mt-1 flex gap-2">
-            <Button type="button" variant="secondary" onClick={() => loadInterfaces()}>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => loadInterfaces()}
+              className="min-h-9"
+            >
               Scan again
             </Button>
             <Button
               type="button"
               variant="secondary"
               onClick={() => window.plexo.openNetworkSettings()}
+              className="min-h-9"
             >
               Network settings
             </Button>
@@ -490,21 +573,72 @@ function EmptyState(): React.JSX.Element {
         </>
       ) : (
         <>
-          <div className="font-sans text-[16px] leading-[1.2] font-bold">No downloads yet</div>
-          <div className="max-w-[380px] text-[12.5px] leading-[1.6] text-[var(--text-secondary)]">
-            Paste a link ({PASTE_SHORTCUT}) or drop a .torrent or .nzb anywhere in this window.
+          <div className="flex flex-col items-center gap-1.5">
+            <h2 className="font-sans text-[17px] leading-[1.2] font-bold tracking-tight">
+              No downloads yet
+            </h2>
+            <p className="max-w-[440px] text-[12.5px] leading-[1.6] text-[var(--text-secondary)]">
+              Paste any video, music, gallery, torrent, or file link ({PASTE_SHORTCUT}), or drop a{' '}
+              <span className="font-mono text-[11.5px] text-foreground">.torrent</span> /{' '}
+              <span className="font-mono text-[11.5px] text-foreground">.nzb</span> anywhere in this
+              window.
+            </p>
           </div>
-          <div className="mt-1 flex gap-2">
-            <Button type="button" variant="secondary" onClick={() => openTelegram()}>
-              <Send data-icon="inline-start" />
-              Telegram
+          <div className="mt-0.5 flex flex-wrap justify-center gap-2.5">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => openTelegram()}
+              className="min-h-9 border border-border bg-secondary/60"
+            >
+              <Send aria-hidden="true" data-icon="inline-start" />
+              Telegram Saved
             </Button>
-            <Button type="button" onClick={() => openNewDownload()}>
-              <Plus data-icon="inline-start" />
+            <Button
+              type="button"
+              onClick={() => openNewDownload()}
+              className="min-h-9 shadow-[0_0_20px_rgba(6,214,242,0.22)]"
+            >
+              <Plus aria-hidden="true" data-icon="inline-start" />
               New download
-              <span className="ml-1 font-mono text-[11px] opacity-70">{NEW_SHORTCUT}</span>
+              <span className="ml-1 font-mono text-[11px]">{NEW_SHORTCUT}</span>
             </Button>
           </div>
+
+          <section aria-label="Supported platforms and features" className="mt-4 w-full max-w-[660px] text-left">
+            <div className="mb-2.5 flex items-center justify-between px-0.5">
+              <span className="font-mono text-[10.5px] font-semibold tracking-[0.16em] text-muted-foreground uppercase">
+                What you can download with VeloxGet
+              </span>
+              <span className="font-mono text-[10.5px] text-[var(--color-accent)]">
+                All-in-One Engine
+              </span>
+            </div>
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+              {CAPABILITY_CARDS.map(({ icon: Icon, title, badge, desc }) => (
+                <button
+                  key={title}
+                  type="button"
+                  onClick={() => openNewDownload()}
+                  className="velox-glass group flex flex-col gap-1.5 rounded-xl border border-border p-3 text-left transition hover:border-border-strong hover:bg-secondary/65 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="flex items-center gap-2 text-[12.5px] font-semibold text-foreground">
+                      <Icon
+                        aria-hidden="true"
+                        className="size-4 shrink-0 text-[var(--color-accent)]"
+                      />
+                      {title}
+                    </span>
+                    <span className="rounded-full border border-border bg-secondary/80 px-1.5 py-0.5 font-mono text-[9.5px] font-medium text-[var(--text-secondary)]">
+                      {badge}
+                    </span>
+                  </div>
+                  <p className="text-[11.5px] leading-snug text-[var(--text-secondary)]">{desc}</p>
+                </button>
+              ))}
+            </div>
+          </section>
         </>
       )}
     </div>
@@ -558,8 +692,12 @@ const DownloadRow = memo(function DownloadRow({
   if (isFinished(item) || item.status === 'completed') {
     detail = [
       formatBytes(wanted || item.bytesDownloaded),
+      item.kind === 'smart-media' &&
+        item.downloadedFiles &&
+        item.downloadedFiles.length > 1 &&
+        `${item.downloadedFiles.length} items`,
       // A torrent's badge already says where it came from.
-      item.kind === 'http' && sourceOf(item.url),
+      (item.kind === 'http' || item.kind === 'smart-media') && sourceOf(item.url),
       isFinished(item) && item.missing
         ? 'moved or deleted'
         : formatWhen(item.completedAt ?? now, now)
@@ -572,9 +710,15 @@ const DownloadRow = memo(function DownloadRow({
       wanted > 0
         ? `${formatBytes(download.bytesDownloaded)} of ${formatBytes(wanted)}`
         : formatBytes(download.bytesDownloaded)
+    const smartMediaItems =
+      download.kind === 'smart-media' && download.totalItems && download.totalItems > 1
+        ? `Item ${download.currentItem ?? 1} of ${download.totalItems}`
+        : null
     switch (download.status) {
       case 'downloading':
         detail = [
+          download.kind === 'smart-media' && smartMediaPhaseLabel(download.phase),
+          smartMediaItems,
           wanted > 0 && `${percent}%`,
           sizes,
           download.timeLeftSeconds !== undefined && formatEta(download.timeLeftSeconds)
@@ -583,10 +727,24 @@ const DownloadRow = memo(function DownloadRow({
           .join(' · ')
         break
       case 'queued':
-        detail = `${schedule?.enabled && !scheduleWindow(schedule, now).allowed ? (scheduleMessage(schedule, now) ?? 'Waiting for a turn') : 'Waiting for a turn'} · ${sizes}`
+        detail = [
+          schedule?.enabled && !scheduleWindow(schedule, now).allowed
+            ? (scheduleMessage(schedule, now) ?? 'Waiting for a turn')
+            : 'Waiting for a turn',
+          smartMediaItems,
+          sizes
+        ]
+          .filter(Boolean)
+          .join(' · ')
         break
       case 'paused':
-        detail = wanted > 0 ? `Paused at ${percent}% · ${sizes}` : `Paused · ${sizes}`
+        detail = [
+          wanted > 0 ? `Paused at ${percent}%` : 'Paused',
+          smartMediaItems,
+          sizes
+        ]
+          .filter(Boolean)
+          .join(' · ')
         break
       default:
         detail = describeError(download.error ?? 'Something went wrong')
@@ -677,6 +835,16 @@ const DownloadRow = memo(function DownloadRow({
             </span>
             {item.kind === 'torrent' && <TorrentBadge />}
             {item.kind === 'nzb' && <UsenetBadge />}
+            {item.kind === 'smart-media' && (
+              <ColorBadge
+                bg={KIND_PALETTE.wifi.bg}
+                border={KIND_PALETTE.wifi.border}
+                text={KIND_PALETTE.wifi.text}
+                className="h-4 rounded-[3.5px] px-[6px] font-mono text-[9.5px] font-semibold tracking-[0.08em] uppercase"
+              >
+                {smartMediaCategoryLabel(item.category)}
+              </ColorBadge>
+            )}
             {(dots || speed) && (
               <div className="ml-auto flex shrink-0 items-center gap-2.5 pl-2">
                 {dots && (
@@ -767,9 +935,9 @@ const DownloadRow = memo(function DownloadRow({
                   setWorking(true)
                   void onPerform(actionId!, [item]).finally(() => setWorking(false))
                 }}
-                className="text-muted-foreground group-hover/download-row:text-foreground"
+                className="relative size-9 text-muted-foreground after:absolute after:-inset-1 group-hover/download-row:text-foreground"
               >
-                <action.icon />
+                <action.icon aria-hidden="true" />
               </Button>
             }
           />
@@ -782,9 +950,9 @@ const DownloadRow = memo(function DownloadRow({
         type="button"
         aria-label={`Open ${item.fileName}`}
         onClick={() => onOpen(item.id)}
-        className="rounded-md p-1 text-muted-foreground transition-colors group-hover/download-row:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+        className="flex size-9 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors group-hover/download-row:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <ChevronRight className="size-4" />
+        <ChevronRight aria-hidden="true" className="size-4" />
       </button>
     </div>
   )

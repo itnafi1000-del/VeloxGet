@@ -1,14 +1,25 @@
 import { request as httpRequest } from 'node:http'
 import { request as httpsRequest } from 'node:https'
-import { basename, isAbsolute } from 'node:path'
+import { basename, extname } from 'node:path'
 import { URL } from 'node:url'
-import type { BrowserContext, ProbeResult } from '../../shared/types'
+import { sanitizeEngineMessage } from '../../shared/errors'
+import type {
+  BrowserContext,
+  MediaFormatOption,
+  ProbeResult,
+  SmartMediaCategory,
+  SmartMediaEngine,
+  SmartMediaProbeResult
+} from '../../shared/types'
+import { ensureEngine, runHidden } from '../engines/engineRegistry'
+import { parseLuxMetadataJson, parseYtDlpMetadataJson } from '../engines/parsers'
 import { testKnobs } from '../testKnobs'
 import { requestHeaders } from './browserContext'
 import { parseContentDispositionFilename } from './contentDisposition'
 import { describeNzb, downloadNzbFile, indexerError, readNzbFile, sniffXml } from './nzb/nzbFile'
 import { USENET_OFF, usenetEnabled } from './nzb/usenetServer'
 import { normalizeEtag } from './fileVersion'
+import { classifyContentTypeRoute, classifyUrlRoute, validateSmartMediaUrl } from './probeRouter'
 import {
   describeTorrent,
   downloadTorrentFile,
@@ -175,18 +186,326 @@ function isNzbLink(headers: Headers, url: URL, fileName: string): boolean {
   )
 }
 
+const MAX_THUMBNAIL_BYTES = 512 * 1024
+const THUMBNAIL_TIMEOUT_MS = 3_000
+const VIDEO_PROBE_TIMEOUT_MS = 30_000
+
+function sanitizeProbeTitle(raw: string, fallback = 'Media Download'): string {
+  const cleaned = raw
+    .replace(/[\\/:*?"<>|]/g, '_')
+    .replace(/\p{Cc}/gu, '_')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^[. ]+|[. ]+$/g, '')
+  if (!cleaned) return fallback
+  return cleaned.length > 180 ? cleaned.slice(0, 180).trim() : cleaned
+}
+
+function extractJsonPayload(stdout: string): string {
+  const trimmed = stdout.trim()
+  if (trimmed.startsWith('{') || trimmed.startsWith('[')) return trimmed
+  const lines = trimmed.split(/\r?\n/).reverse()
+  for (const line of lines) {
+    const candidate = line.trim()
+    if (candidate.startsWith('{') || candidate.startsWith('[')) return candidate
+  }
+  return trimmed
+}
+
+async function fetchThumbnailDataUrl(thumbnailUrl: string | undefined): Promise<string | undefined> {
+  if (!thumbnailUrl) return undefined
+  if (thumbnailUrl.startsWith('data:image/')) return thumbnailUrl
+
+  let parsed: URL
+  try {
+    parsed = new URL(thumbnailUrl)
+  } catch {
+    return undefined
+  }
+  if (parsed.protocol !== 'https:') return undefined
+
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), THUMBNAIL_TIMEOUT_MS)
+  try {
+    const response = await fetch(parsed.toString(), {
+      redirect: 'follow',
+      signal: controller.signal
+    })
+    if (!response.ok || !response.body) return undefined
+
+    const rawMime = (response.headers.get('content-type') ?? '').split(';', 1)[0]?.trim().toLowerCase()
+    if (rawMime && !rawMime.startsWith('image/')) return undefined
+    const mime = rawMime && rawMime.startsWith('image/') ? rawMime : 'image/jpeg'
+
+    const contentLength = Number(response.headers.get('content-length') ?? NaN)
+    if (Number.isFinite(contentLength) && contentLength > MAX_THUMBNAIL_BYTES) return undefined
+
+    const reader = response.body.getReader()
+    const chunks: Uint8Array[] = []
+    let total = 0
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      if (!value) continue
+      total += value.byteLength
+      if (total > MAX_THUMBNAIL_BYTES) {
+        await reader.cancel().catch(() => undefined)
+        return undefined
+      }
+      chunks.push(value)
+    }
+    if (total === 0) return undefined
+    return `data:${mime};base64,${Buffer.concat(chunks).toString('base64')}`
+  } catch {
+    return undefined
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+function deriveTitleFromUrl(rawUrl: string, engine: SmartMediaEngine): string {
+  if (engine === 'cloud') {
+    const withoutScheme = rawUrl.replace(/^rclone:\/\//i, '').replace(/\/+$/, '')
+    const colonIdx = withoutScheme.indexOf(':')
+    const remotePath = colonIdx >= 0 ? withoutScheme.slice(colonIdx + 1) : withoutScheme
+    const leaf = remotePath.split('/').filter(Boolean).pop()
+    if (leaf) return sanitizeProbeTitle(leaf, 'Cloud Transfer')
+    const remoteName = colonIdx >= 0 ? withoutScheme.slice(0, colonIdx) : withoutScheme
+    return sanitizeProbeTitle(remoteName || 'Cloud Transfer', 'Cloud Transfer')
+  }
+
+  let parsed: URL | null = null
+  try {
+    parsed = new URL(rawUrl)
+  } catch {
+    parsed = null
+  }
+
+  if (!parsed) {
+    const base = basename(rawUrl, extname(rawUrl))
+    return sanitizeProbeTitle(base, 'Media Download')
+  }
+
+  const segments = parsed.pathname.split('/').filter(Boolean)
+  if (engine === 'music') {
+    const kind = segments[0]?.toLowerCase()
+    if (kind === 'track') return 'Spotify Track'
+    if (kind === 'album') return 'Spotify Album'
+    if (kind === 'playlist') return 'Spotify Playlist'
+    if (kind === 'episode') return 'Spotify Episode'
+    return 'Spotify Audio'
+  }
+
+  const lastSeg = segments[segments.length - 1]
+  let decoded = lastSeg ?? ''
+  try {
+    if (decoded) decoded = decodeURIComponent(decoded)
+  } catch {
+    // Keep raw segment if percent-encoding is malformed.
+  }
+
+  if (engine === 'hls') {
+    const stripped = decoded.replace(/\.(?:m3u8|mpd)$/i, '')
+    return sanitizeProbeTitle(stripped || parsed.hostname, 'Live Stream')
+  }
+
+  if (engine === 'aria2') {
+    const stripped = decoded.replace(/\.(?:metalink|meta4)$/i, '')
+    return sanitizeProbeTitle(stripped || parsed.hostname, 'Metalink Download')
+  }
+
+  if (engine === 'gallery') {
+    const hostLabel = parsed.hostname.replace(/^www\./i, '').split('.')[0] ?? 'Media'
+    const capitalizedHost = hostLabel.charAt(0).toUpperCase() + hostLabel.slice(1)
+    if (decoded && !/^(?:p|reel|reels|tv|comments|gallery|a)$/i.test(decoded)) {
+      return sanitizeProbeTitle(`${capitalizedHost} - ${decoded}`, `${capitalizedHost} Gallery`)
+    }
+    return sanitizeProbeTitle(`${capitalizedHost} Gallery`, 'Media Gallery')
+  }
+
+  return sanitizeProbeTitle(decoded || parsed.hostname, 'Media Download')
+}
+
+async function probeSmartMedia(
+  rawUrl: string,
+  engine: SmartMediaEngine,
+  category: SmartMediaCategory,
+  requestedUrl = rawUrl,
+  detectedContentType: string | null = null
+): Promise<SmartMediaProbeResult> {
+  rawUrl = validateSmartMediaUrl(engine, rawUrl)
+  if (engine === 'video') {
+    let metadata: ReturnType<typeof parseYtDlpMetadataJson> | undefined
+    let primaryError: unknown
+
+    try {
+      const ytDlpPath = await ensureEngine('yt-dlp')
+      const parsedYtUrl = (() => {
+        try {
+          return new URL(rawUrl)
+        } catch {
+          return null
+        }
+      })()
+      const isWatchWithMix = Boolean(parsedYtUrl?.searchParams.get('v'))
+      const baseArgs = [
+        '--dump-single-json',
+        '--no-download',
+        ...(isWatchWithMix ? ['--no-playlist'] : ['--flat-playlist', '--playlist-items', '1:50']),
+        '--js-runtimes',
+        'node'
+      ]
+      let result
+      try {
+        result = await runHidden(ytDlpPath, [...baseArgs, '--', rawUrl], {
+          timeoutMs: VIDEO_PROBE_TIMEOUT_MS
+        })
+      } catch (ytErr) {
+        const ytMsg = ytErr instanceof Error ? ytErr.message : String(ytErr)
+        if (/certificate|ssl/i.test(ytMsg)) {
+          result = await runHidden(
+            ytDlpPath,
+            ['--no-check-certificates', ...baseArgs, '--', rawUrl],
+            { timeoutMs: VIDEO_PROBE_TIMEOUT_MS }
+          )
+        } else {
+          throw ytErr
+        }
+      }
+      metadata = parseYtDlpMetadataJson(extractJsonPayload(result.stdout))
+    } catch (err) {
+      primaryError = err
+      try {
+        const luxPath = await ensureEngine('lux')
+        const result = await runHidden(luxPath, ['-i', '-j', '--', rawUrl], {
+          timeoutMs: 15_000
+        })
+        metadata = parseLuxMetadataJson(extractJsonPayload(result.stdout))
+      } catch (luxErr) {
+        const msg =
+          primaryError instanceof Error
+            ? primaryError.message
+            : luxErr instanceof Error
+              ? luxErr.message
+              : String(primaryError ?? luxErr)
+        throw new Error(sanitizeEngineMessage(msg))
+      }
+    }
+
+    const effectiveCategory: SmartMediaCategory =
+      category === 'audio' ? 'audio' : metadata.category
+    const audioFormat = metadata.formats.find((fmt) => fmt.mediaKind === 'audio')
+    const primaryFormat =
+      effectiveCategory === 'audio' && audioFormat ? audioFormat : metadata.formats[0]
+    const cleanTitle = sanitizeProbeTitle(metadata.title, 'Media Download')
+    const suggestedFileName =
+      effectiveCategory === 'audio' && primaryFormat
+        ? `${cleanTitle}.${primaryFormat.ext}`
+        : metadata.suggestedFileName
+    const thumbnailUrl = await fetchThumbnailDataUrl(metadata.thumbnailUrl)
+
+    return {
+      ...metadata,
+      kind: 'smart-media',
+      category: effectiveCategory,
+      engine: 'video',
+      title: cleanTitle,
+      thumbnailUrl,
+      suggestedFileName,
+      totalBytes: primaryFormat?.estimatedBytes ?? metadata.totalBytes,
+      contentType: effectiveCategory === 'audio' ? 'audio/mpeg' : metadata.contentType,
+      requestedUrl,
+      finalUrl: rawUrl,
+      supportsRanges: false,
+      etag: null,
+      lastModified: null
+    }
+  }
+
+  const title = deriveTitleFromUrl(rawUrl, engine)
+  let formats: MediaFormatOption[]
+  let suggestedFileName = title
+  let contentType = detectedContentType
+
+  if (engine === 'music') {
+    formats = [
+      {
+        id: 'mp3-320',
+        label: 'Audio Only (MP3)',
+        mediaKind: 'audio',
+        ext: 'mp3',
+        estimatedBytes: null
+      },
+      {
+        id: 'm4a-best',
+        label: 'Audio Only (M4A)',
+        mediaKind: 'audio',
+        ext: 'm4a',
+        estimatedBytes: null
+      }
+    ]
+    suggestedFileName = `${title}.mp3`
+    contentType = contentType ?? 'audio/mpeg'
+  } else if (engine === 'hls') {
+    formats = [
+      {
+        id: 'mp4-best',
+        label: 'Video (MP4)',
+        mediaKind: 'video',
+        ext: 'mp4',
+        estimatedBytes: null
+      }
+    ]
+    suggestedFileName = `${title}.mp4`
+    contentType = contentType ?? 'video/mp4'
+  } else {
+    formats = [
+      {
+        id: 'original',
+        label: 'Original Quality',
+        mediaKind: 'video',
+        ext: 'bin',
+        estimatedBytes: null
+      }
+    ]
+    suggestedFileName = title
+  }
+
+  return {
+    kind: 'smart-media',
+    category,
+    engine,
+    title,
+    formats,
+    requestedUrl,
+    finalUrl: rawUrl,
+    supportsRanges: false,
+    totalBytes: null,
+    suggestedFileName,
+    contentType,
+    etag: null,
+    lastModified: null
+  }
+}
+
 /** What a link would download: a file over HTTP(S), a torrent — a magnet link, a link to a
- * .torrent, or the path of a .torrent on this computer (opened or dropped on the window) — or an
- * NZB, by link or path, the same way. `browser`: what the browser it came from sends with it (see
- * BrowserContext). */
+ * .torrent, or the path of a .torrent on this computer (opened or dropped on the window) — an
+ * NZB, by link or path, or smart media (video, audio, gallery, stream, cloud). `browser`: what
+ * the browser it came from sends with it (see BrowserContext). */
 export async function probeUrl(rawUrl: string, browser?: BrowserContext): Promise<ProbeResult> {
-  if (/^magnet:/i.test(rawUrl)) return describeTorrent(await fetchMagnetMetadata(rawUrl), rawUrl)
-  if (isAbsolute(rawUrl) && /\.torrent$/i.test(rawUrl)) {
+  const initialRoute = classifyUrlRoute(rawUrl)
+  if (initialRoute.kind === 'torrent-magnet') {
+    return describeTorrent(await fetchMagnetMetadata(rawUrl), rawUrl)
+  }
+  if (initialRoute.kind === 'torrent-file') {
     return describeTorrent(await readTorrentFile(rawUrl), rawUrl)
   }
-  if (isAbsolute(rawUrl) && /\.nzb$/i.test(rawUrl)) {
+  if (initialRoute.kind === 'nzb-file') {
     if (!(await usenetEnabled())) throw new Error(USENET_OFF)
     return describeNzb(await readNzbFile(rawUrl), rawUrl, basename(rawUrl))
+  }
+  if (initialRoute.kind === 'smart-media') {
+    return await probeSmartMedia(rawUrl, initialRoute.engine, initialRoute.category)
   }
 
   const { current, response } = await requestFollowingRedirects(rawUrl, browser)
@@ -238,7 +557,8 @@ export async function probeUrl(rawUrl: string, browser?: BrowserContext): Promis
   }
   // An indexer's API answers in XML either way: an NZB it doesn't label as one, or an error (a
   // wrong API key, its daily limit reached) where the NZB would be. Its start tells which.
-  if (/xml/i.test(headerValue(response.headers, 'content-type') ?? '')) {
+  const responseContentType = headerValue(response.headers, 'content-type') ?? null
+  if (/xml/i.test(responseContentType ?? '')) {
     const finalUrl = current.toString()
     const headers = requestHeaders(current, browser)
     const start = await sniffXml(finalUrl, PROBE_TIMEOUT_MS, headers)
@@ -248,6 +568,17 @@ export async function probeUrl(rawUrl: string, browser?: BrowserContext): Promis
       const nzbFile = await downloadNzbFile(finalUrl, PROBE_TIMEOUT_MS, headers)
       return describeNzb(nzbFile, finalUrl, suggestedFileName)
     }
+  }
+
+  const contentRoute = classifyContentTypeRoute(current, responseContentType)
+  if (contentRoute?.kind === 'smart-media') {
+    return await probeSmartMedia(
+      current.toString(),
+      contentRoute.engine,
+      contentRoute.category,
+      rawUrl,
+      responseContentType
+    )
   }
 
   const contentRange = headerValue(response.headers, 'content-range')

@@ -335,6 +335,7 @@ export class PlexoApp {
       if (entry.kind === 'http') return { ...entry, blocks: [], streams: [] }
       if (entry.kind === 'nzb') return { ...entry, blocks: [], streams: [] }
       if (entry.kind === 'telegram') return { ...entry, blocks: [], readers: [] }
+      if (entry.kind === 'smart-media') return { ...entry, blocks: [], streams: [] }
       return { ...entry, pieces: [], peers: [] }
     })
     // One that finished between the two calls is in both: history has its final state.
@@ -410,7 +411,7 @@ export class PlexoApp {
       (network) => `${network.id}:${network.status}${network.error ? ` (${network.error})` : ''}`
     )
     const connections = state
-      ? (state.kind === 'http' || state.kind === 'nzb'
+      ? (state.kind === 'http' || state.kind === 'nzb' || state.kind === 'smart-media'
           ? state.streams
           : state.kind === 'telegram'
             ? state.readers

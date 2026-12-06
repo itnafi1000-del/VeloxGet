@@ -11,7 +11,7 @@ export interface TaskbarDownload {
   status: DownloadStatus
   totalBytes: number
   bytesDownloaded: number
-  kind?: 'http' | 'torrent' | 'nzb' | 'telegram'
+  kind?: 'http' | 'torrent' | 'nzb' | 'telegram' | 'smart-media'
   skippedBytes?: number
   missingBytes?: number
 }

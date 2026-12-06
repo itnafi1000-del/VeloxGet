@@ -17,7 +17,7 @@ import { useAppStore } from '../store/useAppStore'
 import { describeError, formatBytes, formatWhen } from '../utils/format'
 import { Button } from './ui/button'
 import { Checkbox } from './ui/checkbox'
-import { Dialog, DialogContent, DialogTitle } from './ui/dialog'
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from './ui/dialog'
 import { Input } from './ui/input'
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip'
 
@@ -67,20 +67,24 @@ function TelegramPanel({ onDone }: { onDone: () => void }): React.JSX.Element {
               type="button"
               variant="ghost"
               size="icon-sm"
+              className="relative min-h-[36px] min-w-[36px] after:absolute after:-inset-1 after:content-['']"
               aria-label="Close"
               onClick={onDone}
             >
-              <X aria-hidden />
+              <X aria-hidden="true" />
             </Button>
           </div>
         </div>
-        <p className="mt-1.5 text-[12px] leading-[1.5] text-[var(--text-secondary)]">
+        <DialogDescription className="mt-1.5 text-[12px] leading-[1.5] text-[var(--text-secondary)]">
           Plexo is an unofficial Telegram client: signing in grants it full access to your account,
           though it reads nothing but Saved Messages.
-        </p>
+        </DialogDescription>
       </div>
       {auth === null ? (
-        <div className="px-5 py-8 text-center text-[12.5px] text-muted-foreground">
+        <div
+          role="status"
+          className="px-5 py-8 text-center text-[12.5px] text-muted-foreground"
+        >
           Checking Telegram…
         </div>
       ) : auth.signedIn ? (
@@ -98,7 +102,8 @@ function SignOut(): React.JSX.Element {
     <Button
       type="button"
       variant="ghost"
-      size="xs"
+      size="sm"
+      className="min-h-[36px]"
       disabled={busy}
       onClick={() => {
         setBusy(true)
@@ -173,7 +178,7 @@ function TelegramLogin({ auth }: { auth: TelegramAuthState }): React.JSX.Element
             {auth.error}
           </p>
         )}
-        <Button type="submit" disabled={busy || password.length === 0}>
+        <Button type="submit" className="min-h-[36px]" disabled={busy || password.length === 0}>
           {busy ? 'Signing in…' : 'Sign in'}
         </Button>
       </form>
@@ -209,7 +214,7 @@ function TelegramLogin({ auth }: { auth: TelegramAuthState }): React.JSX.Element
             {auth.error}
           </p>
         )}
-        <Button type="submit" disabled={busy || code.trim().length === 0}>
+        <Button type="submit" className="min-h-[36px]" disabled={busy || code.trim().length === 0}>
           {busy ? 'Checking…' : 'Continue'}
         </Button>
       </form>
@@ -243,7 +248,7 @@ function TelegramLogin({ auth }: { auth: TelegramAuthState }): React.JSX.Element
             <p role="alert" className={cn('text-center', errorClass)}>
               {auth.error}
             </p>
-            <Button type="button" variant="outline" size="xs" onClick={startQr}>
+            <Button type="button" variant="outline" size="sm" className="min-h-[36px]" onClick={startQr}>
               Retry
             </Button>
           </>
@@ -253,7 +258,13 @@ function TelegramLogin({ auth }: { auth: TelegramAuthState }): React.JSX.Element
             Waiting for scan…
           </p>
         )}
-        <Button type="button" variant="ghost" size="xs" onClick={() => setMode('form')}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="min-h-[36px]"
+          onClick={() => setMode('form')}
+        >
           Sign in with a phone number instead
         </Button>
       </div>
@@ -330,7 +341,8 @@ function TelegramLogin({ auth }: { auth: TelegramAuthState }): React.JSX.Element
         <Button
           type="button"
           variant="ghost"
-          size="xs"
+          size="sm"
+          className="min-h-[36px]"
           onClick={() => setShowApi((shown) => !shown)}
         >
           {showApi ? 'Use Plexo’s api keys instead' : 'Use your own api keys (advanced)'}
@@ -341,11 +353,21 @@ function TelegramLogin({ auth }: { auth: TelegramAuthState }): React.JSX.Element
           {auth.error}
         </p>
       )}
-      <Button type="submit" disabled={busy || !phone || (needsApiFields && (!apiId || !apiHash))}>
+      <Button
+        type="submit"
+        className="min-h-[36px]"
+        disabled={busy || !phone || (needsApiFields && (!apiId || !apiHash))}
+      >
         {busy ? 'Sending code…' : 'Send code'}
       </Button>
       {canQr && (
-        <Button type="button" variant="ghost" size="xs" onClick={() => setMode('qr')}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="min-h-[36px]"
+          onClick={() => setMode('qr')}
+        >
           Use the QR code instead
         </Button>
       )}
@@ -471,11 +493,12 @@ function SavedMessagesBrowser({ onDone }: { onDone: () => void }): React.JSX.Ele
                 type="button"
                 variant="ghost"
                 size="icon-sm"
+                className="relative min-h-[36px] min-w-[36px] after:absolute after:-inset-1 after:content-['']"
                 aria-label="Refresh"
                 disabled={loading}
                 onClick={() => void loadPage()}
               >
-                <RotateCw aria-hidden />
+                <RotateCw aria-hidden="true" />
               </Button>
             }
           />
@@ -492,7 +515,7 @@ function SavedMessagesBrowser({ onDone }: { onDone: () => void }): React.JSX.Ele
             {items.map((item) => (
               <label
                 key={item.messageId}
-                className="flex items-center gap-3 rounded-lg px-1 py-1.5"
+                className="flex min-h-[44px] items-center gap-3 rounded-lg px-1 py-2"
               >
                 <Checkbox
                   checked={selected.has(item.messageId)}
@@ -520,7 +543,9 @@ function SavedMessagesBrowser({ onDone }: { onDone: () => void }): React.JSX.Ele
           </div>
         )}
         {loading && (
-          <p className="py-3 text-center font-mono text-[11px] text-muted-foreground">Loading…</p>
+          <p role="status" className="py-3 text-center font-mono text-[11px] text-muted-foreground">
+            Loading…
+          </p>
         )}
         {error && (
           <p role="alert" className={cn('py-2 text-center', errorClass)}>
@@ -532,7 +557,8 @@ function SavedMessagesBrowser({ onDone }: { onDone: () => void }): React.JSX.Ele
             <Button
               type="button"
               variant="ghost"
-              size="xs"
+              size="sm"
+              className="min-h-[36px]"
               onClick={() => void loadPage(nextOffsetId)}
             >
               Load older
@@ -541,13 +567,25 @@ function SavedMessagesBrowser({ onDone }: { onDone: () => void }): React.JSX.Ele
         )}
       </div>
       <div className="flex items-center gap-2 border-t-[0.5px] border-border px-5 py-3">
-        <Button type="button" variant="ghost" size="xs" onClick={() => void chooseDestination()}>
-          <FolderOpen data-icon="inline-start" />
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="min-h-[36px]"
+          aria-label={`Download folder: ${destinationDir.split(/[\\/]/).pop() || destinationDir}`}
+          onClick={() => void chooseDestination()}
+        >
+          <FolderOpen aria-hidden="true" data-icon="inline-start" />
           {destinationDir.split(/[\\/]/).pop() || destinationDir}
         </Button>
         <div className="flex-1" />
-        <Button type="button" disabled={starting || selected.size === 0} onClick={downloadSelected}>
-          <Send data-icon="inline-start" />
+        <Button
+          type="button"
+          className="min-h-[36px]"
+          disabled={starting || selected.size === 0}
+          onClick={downloadSelected}
+        >
+          <Send aria-hidden="true" data-icon="inline-start" />
           {selected.size === 0
             ? 'Download'
             : `Download ${selected.size}${pickedBytes > 0 ? ` · ${formatBytes(pickedBytes)}` : ''}`}

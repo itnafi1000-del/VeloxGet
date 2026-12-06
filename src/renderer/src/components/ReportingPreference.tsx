@@ -38,7 +38,7 @@ function ReportingPreference({
   const forcedOff = availability === 'do-not-track'
   return (
     <section className="grid gap-2">
-      <label className="flex items-center justify-between gap-3 font-medium">
+      <label className="flex min-h-[36px] items-center justify-between gap-3 font-medium">
         Send crash reports
         <Switch
           checked={!forcedOff && checked}
@@ -54,14 +54,22 @@ function ReportingPreference({
             : 'If something goes wrong, VeloxGet can send a short report so it can be fixed. Your links, files and networks always stay private.'}
       </p>
       <details className="text-sm">
-        <summary className="cursor-pointer font-medium">What’s sent</summary>
+        <summary className="inline-flex min-h-[36px] cursor-pointer items-center rounded-md px-1 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background">
+          What’s sent
+        </summary>
         <ul className="mt-2 grid gap-1">
           {REPORT_CONTENTS.map(({ sent, text }) => (
             <li key={text} className="flex items-center gap-2">
               {sent ? (
-                <Check aria-label="Sent" className="size-4 text-muted-foreground" />
+                <>
+                  <Check aria-hidden="true" className="size-4 text-muted-foreground" />
+                  <span className="sr-only">Sent:</span>
+                </>
               ) : (
-                <X aria-label="Never sent" className="size-4 text-muted-foreground" />
+                <>
+                  <X aria-hidden="true" className="size-4 text-muted-foreground" />
+                  <span className="sr-only">Never sent:</span>
+                </>
               )}
               {text}
             </li>
@@ -97,7 +105,7 @@ export function PrivacyPage(): React.JSX.Element {
   }
   return (
     <div className="grid gap-3">
-      <h2 className="font-semibold">Privacy</h2>
+      <h3 className="font-sans text-[18px] leading-none font-semibold">Privacy</h3>
       <ReportingPreference
         checked={checked}
         disabled={saving}
@@ -184,7 +192,7 @@ export function WelcomeDialog(): React.JSX.Element {
               {NEW_IN_1_0.map(({ icon: Icon, title, text }) => (
                 <li key={title} className="flex items-start gap-3">
                   <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted">
-                    <Icon aria-hidden className="size-4" />
+                    <Icon aria-hidden="true" className="size-4" />
                   </span>
                   <span className="grid gap-0.5 text-sm">
                     <span className="font-medium">{title}</span>
@@ -228,10 +236,11 @@ export function WelcomeDialog(): React.JSX.Element {
                   key={label}
                   variant="outline"
                   size="sm"
+                  className="min-h-[36px]"
                   nativeButton={false}
                   render={<a href={href} target="_blank" rel="noreferrer" />}
                 >
-                  <Icon aria-hidden />
+                  <Icon aria-hidden="true" />
                   {label}
                 </Button>
               ))}
@@ -252,14 +261,21 @@ export function WelcomeDialog(): React.JSX.Element {
             ))}
           </span>
           {page > 0 && (
-            <Button variant="outline" disabled={saving} onClick={() => setPage(page - 1)}>
+            <Button
+              variant="outline"
+              className="min-h-[36px]"
+              disabled={saving}
+              onClick={() => setPage(page - 1)}
+            >
               Back
             </Button>
           )}
           {page < LAST_PAGE ? (
-            <Button onClick={() => setPage(page + 1)}>Next</Button>
+            <Button className="min-h-[36px]" onClick={() => setPage(page + 1)}>
+              Next
+            </Button>
           ) : (
-            <Button disabled={saving} onClick={() => void finish()}>
+            <Button className="min-h-[36px]" disabled={saving} onClick={() => void finish()}>
               Start downloading
             </Button>
           )}

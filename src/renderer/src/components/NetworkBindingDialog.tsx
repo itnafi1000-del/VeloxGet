@@ -37,7 +37,7 @@ export function NetworkBindingDialog(): React.JSX.Element {
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogAction>Got it</AlertDialogAction>
+          <AlertDialogAction className="min-h-[36px]">Got it</AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

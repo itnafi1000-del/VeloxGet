@@ -9,14 +9,18 @@ export async function trashDownload(
   download: DownloadState | FinishedDownload,
   ownedFiles?: readonly string[]
 ): Promise<void> {
-  if (download.kind === 'http' || (download.kind === 'torrent' && !download.folder)) {
+  if (
+    download.kind === 'http' ||
+    (download.kind === 'torrent' && !download.folder) ||
+    (download.kind === 'smart-media' && !download.folder)
+  ) {
     await shell.trashItem(download.destinationPath)
     return
   }
   const files = ownedFiles ?? ('downloadedFiles' in download ? download.downloadedFiles : undefined)
   if (!files?.length) {
     throw new Error(
-      'Plexo can’t identify this download’s files. Remove it from the list or manage its files in your file browser.'
+      'VeloxGet can’t identify this download’s files. Remove it from the list or manage its files in your file browser.'
     )
   }
   const { targets, folders } = await ownedTorrentFiles(download.destinationPath, files)

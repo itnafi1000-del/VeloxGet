@@ -47,6 +47,7 @@ export function DetailHeader({ download }: { download: DownloadItem }): React.JS
         variant={variant}
         disabled={isWorking || (busy && manage.includes(id))}
         onClick={() => run(id)}
+        className="min-h-[36px]"
       >
         {isWorking && meta.working ? meta.working : meta.label}
       </Button>
@@ -54,13 +55,13 @@ export function DetailHeader({ download }: { download: DownloadItem }): React.JS
   }
 
   return (
-    <div className="flex h-12 shrink-0 items-center gap-2 border-b-[0.5px] border-border px-5">
+    <header className="flex h-12 shrink-0 items-center gap-2 border-b-[0.5px] border-border px-5">
       <button
         type="button"
         onClick={() => setView({ name: 'list' })}
-        className="-ml-2 flex items-center gap-1 rounded-md px-1.5 py-1 font-sans text-[15px] leading-none font-medium text-[var(--text-secondary)] hover:text-foreground"
+        className="relative -ml-2 flex min-h-[36px] items-center gap-1 rounded-md px-2 py-1 font-sans text-[15px] leading-none font-medium text-[var(--text-secondary)] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']"
       >
-        <ChevronLeft className="size-4.5" />
+        <ChevronLeft aria-hidden="true" className="size-4.5" />
         Downloads
       </button>
       <div className="flex-1" />
@@ -69,6 +70,6 @@ export function DetailHeader({ download }: { download: DownloadItem }): React.JS
         // The last is the main one; Pause is never the main one, it's the way to stop.
         button(id, index === next.length - 1 && id !== 'pause' ? 'default' : 'secondary')
       )}
-    </div>
+    </header>
   )
 }

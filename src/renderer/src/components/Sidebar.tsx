@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   ArrowDownToLine,
   CheckCircle2,
+  Info,
   Layers,
   Plus,
   Send,
@@ -65,7 +66,10 @@ export function Sidebar(): React.JSX.Element {
   const shutdownGuardArmed = preventShutdown && runningCount > 0
 
   return (
-    <aside className="velox-glass flex w-[238px] shrink-0 flex-col justify-between border-r border-border px-3.5 py-4">
+    <aside
+      aria-label="Sidebar"
+      className="velox-glass flex w-[238px] shrink-0 flex-col justify-between border-r border-border px-3.5 py-4"
+    >
       <div className="flex flex-col gap-5">
         {/* Brand Header */}
         <div className="flex items-center gap-3 rounded-xl border border-border-subtle bg-secondary/40 px-3 py-2.5">
@@ -90,17 +94,17 @@ export function Sidebar(): React.JSX.Element {
           <button
             type="button"
             onClick={() => openNewDownload()}
-            className="flex h-9 w-full items-center justify-center gap-2 rounded-lg bg-[var(--color-accent)] px-3 text-[13px] font-semibold text-[var(--color-accent-onsolid)] shadow-[0_0_20px_rgba(6,214,242,0.25)] transition hover:brightness-110"
+            className="flex min-h-9 w-full items-center justify-center gap-2 rounded-lg bg-[var(--color-accent)] px-3 text-[13px] font-semibold text-[var(--color-accent-onsolid)] shadow-[0_0_20px_rgba(6,214,242,0.25)] transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background"
           >
-            <Plus className="size-4 stroke-[2.5]" />
+            <Plus aria-hidden="true" className="size-4 stroke-[2.5]" />
             New Download
           </button>
           <button
             type="button"
             onClick={() => openTelegram()}
-            className="flex h-8.5 w-full items-center justify-center gap-2 rounded-lg border border-border bg-secondary/50 px-3 text-[12.5px] font-medium text-foreground transition hover:border-border-strong hover:bg-secondary"
+            className="flex min-h-9 w-full items-center justify-center gap-2 rounded-lg border border-border bg-secondary/50 px-3 text-[12.5px] font-medium text-foreground transition hover:border-border-strong hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background"
           >
-            <Send className="size-3.5 text-[var(--color-accent)]" />
+            <Send aria-hidden="true" className="size-3.5 text-[var(--color-accent)]" />
             Telegram Saved
           </button>
         </div>
@@ -116,12 +120,13 @@ export function Sidebar(): React.JSX.Element {
               <button
                 key={id}
                 type="button"
+                aria-current={isSelected ? 'page' : undefined}
                 onClick={() => {
                   setDownloadFilter(id)
                   setView({ name: 'list' })
                 }}
                 className={cn(
-                  'flex h-8.5 w-full items-center justify-between rounded-lg px-2.5 text-[12.5px] font-medium transition',
+                  'flex min-h-9 w-full items-center justify-between rounded-lg px-2.5 text-[12.5px] font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background',
                   isSelected
                     ? 'border border-border-strong bg-[var(--color-accent)]/12 text-foreground shadow-[inset_0_0_12px_rgba(6,214,242,0.08)]'
                     : 'border border-transparent text-[var(--text-secondary)] hover:bg-secondary/50 hover:text-foreground'
@@ -129,6 +134,7 @@ export function Sidebar(): React.JSX.Element {
               >
                 <span className="flex items-center gap-2.5 truncate">
                   <Icon
+                    aria-hidden="true"
                     className={cn(
                       'size-3.5 shrink-0',
                       isSelected ? 'text-[var(--color-accent)]' : 'text-muted-foreground'
@@ -140,7 +146,7 @@ export function Sidebar(): React.JSX.Element {
                   className={cn(
                     'rounded-full px-1.5 py-0.5 font-mono text-[10.5px] leading-none tabular-nums',
                     isSelected
-                      ? 'bg-[var(--color-accent)]/20 text-[var(--color-accent)]'
+                      ? 'bg-[var(--color-accent)]/15 text-foreground'
                       : 'bg-secondary text-muted-foreground'
                   )}
                 >
@@ -155,54 +161,66 @@ export function Sidebar(): React.JSX.Element {
       {/* Bottom Status & Shutdown Guard */}
       <div className="flex flex-col gap-2.5">
         {/* PC Shutdown Guard */}
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <div
-                className={cn(
-                  'rounded-xl border px-3 py-2.5 transition',
-                  shutdownGuardArmed
-                    ? 'border-[var(--color-accent)]/45 bg-[var(--color-accent)]/10 shadow-[0_0_18px_rgba(6,214,242,0.12)]'
-                    : 'border-border bg-secondary/40'
-                )}
+        <div
+          className={cn(
+            'rounded-xl border px-3 py-2.5 transition',
+            shutdownGuardArmed
+              ? 'border-[var(--color-accent)]/45 bg-[var(--color-accent)]/10 shadow-[0_0_18px_rgba(6,214,242,0.12)]'
+              : 'border-border bg-secondary/40'
+          )}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-1.5">
+              <label
+                htmlFor="shutdown-guard-switch"
+                className="flex items-center gap-2 text-[12px] font-semibold text-foreground"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="flex items-center gap-2 text-[12px] font-semibold text-foreground">
-                    <ShieldCheck
-                      className={cn(
-                        'size-4 shrink-0',
-                        shutdownGuardArmed
-                          ? 'text-[var(--color-accent)]'
-                          : 'text-muted-foreground'
-                      )}
-                    />
-                    Shutdown Guard
-                  </span>
-                  <Switch
-                    aria-label="Prevent PC shutdown while downloading"
-                    checked={preventShutdown}
-                    onCheckedChange={setPreventShutdown}
-                  />
-                </div>
-                <p className="mt-1.5 font-mono text-[10px] leading-snug text-muted-foreground">
-                  {shutdownGuardArmed
-                    ? 'Active: PC shutdown & sleep blocked while downloading'
-                    : preventShutdown
-                      ? 'Armed: blocks PC shutdown during downloads'
-                      : 'Off: PC can sleep or shut down anytime'}
-                </p>
-              </div>
-            }
-          />
-          <TooltipContent>
-            Prevents Windows shutdown and system sleep while downloads are running
-          </TooltipContent>
-        </Tooltip>
+                <ShieldCheck
+                  aria-hidden="true"
+                  className={cn(
+                    'size-4 shrink-0',
+                    shutdownGuardArmed ? 'text-[var(--color-accent)]' : 'text-muted-foreground'
+                  )}
+                />
+                Shutdown Guard
+              </label>
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <button
+                      type="button"
+                      aria-label="About Shutdown Guard"
+                      className="relative flex size-6 shrink-0 items-center justify-center rounded-full text-muted-foreground after:absolute after:-inset-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <Info aria-hidden="true" className="size-3" />
+                    </button>
+                  }
+                />
+                <TooltipContent>
+                  Prevents Windows shutdown and system sleep while downloads are running
+                </TooltipContent>
+              </Tooltip>
+            </div>
+            <Switch
+              id="shutdown-guard-switch"
+              aria-label="Prevent PC shutdown while downloading"
+              checked={preventShutdown}
+              onCheckedChange={setPreventShutdown}
+            />
+          </div>
+          <p className="mt-1.5 font-mono text-[10px] leading-snug text-muted-foreground">
+            {shutdownGuardArmed
+              ? 'Active: PC shutdown & sleep blocked while downloading'
+              : preventShutdown
+                ? 'Armed: blocks PC shutdown during downloads'
+                : 'Off: PC can sleep or shut down anytime'}
+          </p>
+        </div>
 
         {/* Active Networks Pill + Settings */}
-        <div className="flex items-center justify-between gap-2 rounded-xl border border-border-subtle bg-secondary/35 px-3 py-2">
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-border-subtle bg-secondary/35 px-3 py-1.5">
           <div className="flex min-w-0 items-center gap-2">
-            <Wifi className="size-3.5 shrink-0 text-[var(--color-accent)]" />
+            <Wifi aria-hidden="true" className="size-3.5 shrink-0 text-[var(--color-accent)]" />
             <span className="truncate font-mono text-[11px] text-[var(--text-secondary)]">
               {networkCount} {networkCount === 1 ? 'network' : 'networks'}
             </span>
@@ -210,9 +228,9 @@ export function Sidebar(): React.JSX.Element {
           <button
             type="button"
             onClick={() => openSettings()}
-            className="flex items-center gap-1 rounded-md border border-border bg-secondary px-2 py-1 text-[11px] font-medium text-[var(--text-secondary)] transition hover:border-border-strong hover:text-foreground"
+            className="flex min-h-9 items-center gap-1.5 rounded-md border border-border bg-secondary px-2.5 text-[11px] font-medium text-[var(--text-secondary)] transition hover:border-border-strong hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background"
           >
-            <Settings className="size-3" />
+            <Settings aria-hidden="true" className="size-3" />
             Settings
           </button>
         </div>

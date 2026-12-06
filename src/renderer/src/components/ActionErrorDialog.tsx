@@ -26,7 +26,7 @@ export function ActionErrorDialog({
           <AlertDialogDescription>{failure?.message}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogAction>OK</AlertDialogAction>
+          <AlertDialogAction className="min-h-[36px]">OK</AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

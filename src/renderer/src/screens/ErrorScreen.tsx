@@ -1,15 +1,18 @@
 import type { DownloadState } from '@shared/types'
 import { Folder } from 'lucide-react'
 import { useState } from 'react'
+import { ColorBadge } from '../components/ColorBadge'
 import { DetailHeader } from '../components/DetailHeader'
 import { TruncatedText } from '../components/TruncatedText'
 import { UsenetServerButton } from '../components/UsenetServerDialog'
+import { KIND_PALETTE } from '../theme'
 import {
   describeError,
   fileExtensionBadge,
   formatBytes,
   formatPercent,
   isFolder,
+  smartMediaCategoryLabel,
   wantedBytes
 } from '../utils/format'
 
@@ -94,9 +97,9 @@ export function ErrorScreen({ download }: { download: DownloadState }): React.JS
 
           {/* Heading */}
           <div role="alert" className="flex flex-col gap-[5px]">
-            <div className="font-sans text-[17px] leading-[1.2] font-bold text-foreground">
+            <h1 className="font-sans text-[17px] leading-[1.2] font-bold text-foreground">
               {heading}
-            </div>
+            </h1>
             <div className="font-sans text-[12px] leading-[1.4] text-[var(--text-secondary)]">
               {description}
             </div>
@@ -112,18 +115,33 @@ export function ErrorScreen({ download }: { download: DownloadState }): React.JS
 
           {/* File capsule */}
           <div className="flex w-full items-center gap-[11px] rounded-[9px] border-[0.5px] border-border bg-background p-[10px_12px] text-left">
-            <div className="flex size-[34px] shrink-0 items-center justify-center rounded-[7px] border-[0.5px] border-[var(--border-strong)] bg-card font-mono text-[8.5px] leading-none font-semibold text-[var(--text-secondary)]">
+            <div
+              aria-hidden="true"
+              className="flex size-[34px] shrink-0 items-center justify-center rounded-[7px] border-[0.5px] border-[var(--border-strong)] bg-card font-mono text-[8.5px] leading-none font-semibold text-[var(--text-secondary)]"
+            >
               {isFolder(download) ? (
-                <Folder aria-label="Folder" className="size-[15px]" />
+                <Folder aria-hidden="true" className="size-[15px]" />
               ) : (
                 fileExtensionBadge(download.fileName)
               )}
             </div>
             <div className="min-w-0 flex-1">
-              <TruncatedText
-                text={download.fileName}
-                className="font-sans text-[12.5px] leading-[1.3] font-semibold text-foreground"
-              />
+              <div className="flex min-w-0 items-center gap-2">
+                <TruncatedText
+                  text={download.fileName}
+                  className="font-sans text-[12.5px] leading-[1.3] font-semibold text-foreground"
+                />
+                {download.kind === 'smart-media' && (
+                  <ColorBadge
+                    bg={KIND_PALETTE.wifi.bg}
+                    border={KIND_PALETTE.wifi.border}
+                    text={KIND_PALETTE.wifi.text}
+                    className="h-4 shrink-0 rounded-[3.5px] px-[6px] font-mono text-[9.5px] font-semibold tracking-[0.08em] uppercase"
+                  >
+                    {smartMediaCategoryLabel(download.category)}
+                  </ColorBadge>
+                )}
+              </div>
               <div className="mt-0.5 font-mono text-[11px] leading-none tabular-nums text-muted-foreground">
                 {download.bytesDownloaded > 0 ? (
                   <>
@@ -146,12 +164,15 @@ export function ErrorScreen({ download }: { download: DownloadState }): React.JS
             <button
               type="button"
               onClick={handleCopyUrl}
-              className={`min-h-6 shrink-0 border-none bg-transparent px-1 py-0.5 font-mono text-[11px] leading-none ${
+              className={`min-h-9 shrink-0 rounded-md border-none bg-transparent px-2.5 py-1 font-mono text-[11px] leading-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                 copied ? 'text-[var(--color-success)]' : 'text-primary'
               }`}
             >
               {copied ? 'Copied' : 'Copy link'}
             </button>
+            <span role="status" aria-live="polite" className="sr-only">
+              {copied ? 'Link copied to clipboard' : ''}
+            </span>
           </div>
         </div>
       </div>

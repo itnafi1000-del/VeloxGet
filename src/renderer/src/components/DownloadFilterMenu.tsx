@@ -21,12 +21,13 @@ export function DownloadFilterMenu({
   const label = DOWNLOAD_FILTERS.find((filter) => filter.value === value)!.label
   return (
     <Menu.Root>
-      <h1>
-        <Menu.Trigger className="flex h-8 items-center gap-2 rounded-lg px-2.5 font-sans text-[14px] leading-none font-semibold whitespace-nowrap outline-none hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring">
-          {label}
-          <ChevronDown aria-hidden className="size-3.5 text-muted-foreground" />
-        </Menu.Trigger>
-      </h1>
+      <Menu.Trigger
+        aria-label={`Filter downloads: ${label}`}
+        className="relative flex h-9 min-h-[36px] items-center gap-2 rounded-lg px-2.5 font-sans text-[14px] leading-none font-semibold whitespace-nowrap outline-none hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']"
+      >
+        {label}
+        <ChevronDown aria-hidden="true" className="size-3.5 text-muted-foreground" />
+      </Menu.Trigger>
       <Menu.Portal>
         <Menu.Positioner align="start" sideOffset={8} className="isolate z-50">
           <Menu.Popup className="w-52 rounded-xl border border-border bg-popover p-1.5 text-popover-foreground shadow-lg outline-none">
@@ -42,11 +43,11 @@ export function DownloadFilterMenu({
                   value={filter.value}
                   label={filter.label}
                   closeOnClick
-                  className="flex cursor-default items-center gap-2.5 rounded-md px-2 py-1.5 text-[13px] outline-none data-checked:bg-muted data-highlighted:bg-muted"
+                  className="flex min-h-[36px] cursor-default items-center gap-2.5 rounded-md px-2 py-1.5 text-[13px] outline-none data-checked:bg-muted data-highlighted:bg-muted"
                 >
                   <span className="size-4 shrink-0">
                     <Menu.RadioItemIndicator>
-                      <Check aria-hidden className="size-4 text-primary" />
+                      <Check aria-hidden="true" className="size-4 text-primary" />
                     </Menu.RadioItemIndicator>
                   </span>
                   <span className="flex-1">{filter.label}</span>

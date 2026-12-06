@@ -11,15 +11,15 @@ function describe({ status, version, percent, autoUpdate }: UpdateState): string
     case 'checking':
       return 'Checking for updates…'
     case 'available':
-      return `Plexo ${version} is available`
+      return `VeloxGet ${version} is available`
     case 'downloading':
-      return `Downloading Plexo ${version}… ${percent}%`
+      return `Downloading VeloxGet ${version}… ${percent}%`
     case 'ready':
-      return `Plexo ${version} is ready`
+      return `VeloxGet ${version} is ready`
     case 'error':
-      return `Couldn’t install Plexo ${version}`
+      return `Couldn’t install VeloxGet ${version}`
     default:
-      return autoUpdate ? 'Plexo updates automatically' : 'Automatic updates are off'
+      return autoUpdate ? 'VeloxGet updates automatically' : 'Automatic updates are off'
   }
 }
 
@@ -34,7 +34,7 @@ function useUpdateState(): UpdateState {
 }
 
 const CHIP =
-  'flex h-[26px] min-w-[26px] shrink-0 cursor-default items-center gap-1.5 rounded-[6px] border-[0.5px] border-border bg-secondary px-[5px] [-webkit-app-region:no-drag]'
+  "relative flex h-[28px] min-h-[28px] min-w-[28px] shrink-0 cursor-default items-center gap-1.5 rounded-[6px] border-[0.5px] border-border bg-secondary px-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background after:absolute after:-inset-2 after:content-[''] [-webkit-app-region:no-drag]"
 
 /** Like Claude desktop, but it also shows the download and a failed install: nothing while there's
  * no update, then progress, then one click to restart. A failed install sends you to the website. */
@@ -46,12 +46,16 @@ export function UpdateIndicator(): React.JSX.Element | null {
     chip = (
       <span
         role="progressbar"
+        tabIndex={0}
+        aria-label="Update download progress"
+        aria-valuemin={0}
+        aria-valuemax={100}
         aria-valuenow={percent ?? 0}
         aria-valuetext={describe(update)}
         className={`${CHIP} text-primary`}
       >
         {/* pathLength 100 lets the dash be the percent; -rotate-90 starts it at 12 o'clock. */}
-        <svg viewBox="0 0 16 16" className="size-[15px] -rotate-90" aria-hidden>
+        <svg viewBox="0 0 16 16" className="size-[15px] -rotate-90" aria-hidden="true">
           <circle cx="8" cy="8" r="6.5" fill="none" stroke="var(--border)" strokeWidth="1.5" />
           <circle
             cx="8"
@@ -75,7 +79,7 @@ export function UpdateIndicator(): React.JSX.Element | null {
         onClick={() => void window.plexo.restartToUpdate()}
         className={`${CHIP} text-primary`}
       >
-        <CircleArrowUp size={15} strokeWidth={1.3} />
+        <CircleArrowUp aria-hidden="true" size={15} strokeWidth={1.3} />
         Restart to update
       </button>
     )
@@ -87,7 +91,7 @@ export function UpdateIndicator(): React.JSX.Element | null {
         rel="noreferrer"
         className={`${CHIP} text-[var(--text-secondary)]`}
       >
-        <CircleAlert size={15} strokeWidth={1.3} />
+        <CircleAlert aria-hidden="true" size={15} strokeWidth={1.3} />
         Update failed
       </a>
     )
@@ -99,7 +103,7 @@ export function UpdateIndicator(): React.JSX.Element | null {
       <TooltipTrigger render={chip} />
       <TooltipContent>
         {status === 'downloading'
-          ? `Plexo ${update.version} · ${percent}%`
+          ? `VeloxGet ${update.version} · ${percent}%`
           : status === 'error'
             ? `${describe(update)}. Get it from the website.`
             : describe(update)}
@@ -112,8 +116,8 @@ export function UpdatesPage(): React.JSX.Element {
   const update = useUpdateState()
   return (
     <div className="grid gap-3">
-      <h2 className="font-semibold">Updates</h2>
-      <label className="flex items-center justify-between gap-3 font-medium">
+      <h3 className="font-sans text-[18px] leading-none font-semibold">Updates</h3>
+      <label className="flex min-h-[36px] items-center justify-between gap-3 font-medium">
         Update automatically
         <Switch
           checked={update.autoUpdate}
@@ -122,13 +126,16 @@ export function UpdatesPage(): React.JSX.Element {
       </label>
       <p className="text-sm text-muted-foreground">{describe(update)}</p>
       {update.status === 'available' && (
-        <Button className="justify-self-start" onClick={() => void window.plexo.downloadUpdate()}>
+        <Button
+          className="min-h-[36px] justify-self-start"
+          onClick={() => void window.plexo.downloadUpdate()}
+        >
           Download VeloxGet {update.version}
         </Button>
       )}
       <Button
         variant="outline"
-        className="justify-self-start"
+        className="min-h-[36px] justify-self-start"
         disabled={
           update.status !== 'idle' && update.status !== 'available' && update.status !== 'error'
         }

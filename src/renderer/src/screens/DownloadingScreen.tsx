@@ -36,6 +36,8 @@ import {
   isFolder,
   networkActive,
   networksInPlay,
+  smartMediaCategoryLabel,
+  smartMediaPhaseLabel,
   toDisplayPath,
   wantedBytes
 } from '../utils/format'
@@ -329,7 +331,7 @@ export const DownloadingScreen = memo(function DownloadingScreen({
                             aria-label="Slow drive"
                             className="inline-flex text-[var(--swatch-amber)]"
                           >
-                            <AlertTriangle aria-hidden className="size-3" />
+                            <AlertTriangle aria-hidden="true" className="size-3" />
                           </span>
                         }
                       />
@@ -398,21 +400,33 @@ export const DownloadingScreen = memo(function DownloadingScreen({
       {/* File info — always visible, never shrinks */}
       <div className="shrink-0 p-[16px_20px_0px]">
         <div className="flex items-center gap-[14px]">
-          <div className="flex size-11 shrink-0 items-center justify-center rounded-[10px] border-[0.5px] border-[var(--border-strong)] bg-card font-mono text-[10.5px] leading-none font-bold tracking-[0.04em] text-[var(--text-secondary)]">
+          <div
+            aria-hidden="true"
+            className="flex size-11 shrink-0 items-center justify-center rounded-[10px] border-[0.5px] border-[var(--border-strong)] bg-card font-mono text-[10.5px] leading-none font-bold tracking-[0.04em] text-[var(--text-secondary)]"
+          >
             {isFolder(download) ? (
-              <Folder aria-label="Folder" className="size-[18px]" />
+              <Folder aria-hidden="true" className="size-[18px]" />
             ) : (
               fileExtensionBadge(download.fileName)
             )}
           </div>
           <div className="flex min-w-0 flex-1 flex-col gap-1.5">
             <div className="flex min-w-0 items-center gap-2">
-              <TruncatedText
-                text={download.fileName}
-                className="font-sans text-[15px] leading-[1.3] font-semibold tracking-[-0.01em] text-foreground"
-              />
+              <h1 className="min-w-0 font-sans text-[15px] leading-[1.3] font-semibold tracking-[-0.01em] text-foreground">
+                <TruncatedText text={download.fileName} />
+              </h1>
               {isTorrent && <TorrentBadge />}
               {download.kind === 'nzb' && <UsenetBadge />}
+              {download.kind === 'smart-media' && (
+                <ColorBadge
+                  bg={KIND_PALETTE.wifi.bg}
+                  border={KIND_PALETTE.wifi.border}
+                  text={KIND_PALETTE.wifi.text}
+                  className="h-4 rounded-[3.5px] px-[6px] font-mono text-[9.5px] font-semibold tracking-[0.08em] uppercase"
+                >
+                  {smartMediaCategoryLabel(download.category)}
+                </ColorBadge>
+              )}
             </div>
             <div className="flex min-w-0 items-center gap-[7px] font-mono text-[12.5px] leading-[1.2] tabular-nums text-[var(--text-secondary)]">
               <span>
@@ -425,6 +439,24 @@ export const DownloadingScreen = memo(function DownloadingScreen({
                   <span className="font-semibold text-foreground">{percent}%</span>
                 </>
               )}
+              {download.kind === 'smart-media' && !isPaused && (
+                <>
+                  <Dot />
+                  <span role="status" aria-live="polite" className="text-foreground">
+                    {smartMediaPhaseLabel(download.phase)}
+                  </span>
+                </>
+              )}
+              {download.kind === 'smart-media' &&
+                download.totalItems !== undefined &&
+                download.totalItems > 1 && (
+                  <>
+                    <Dot />
+                    <span>
+                      Item {download.currentItem ?? 1} of {download.totalItems}
+                    </span>
+                  </>
+                )}
               {isTorrent && (
                 <>
                   <Dot />
@@ -503,7 +535,7 @@ export const DownloadingScreen = memo(function DownloadingScreen({
                     size="xs"
                     onClick={() => setFilesOpen((open) => !open)}
                     aria-expanded={filesOpen}
-                    className="h-auto cursor-default rounded-[4px] border-[0.5px] bg-card px-[7px] py-[3px] font-mono text-[10.5px] leading-none font-medium text-[var(--text-secondary)] aria-expanded:bg-secondary dark:bg-card"
+                    className="h-auto min-h-6 cursor-default rounded-[4px] border-[0.5px] bg-card px-[7px] py-[3px] font-mono text-[10.5px] leading-none font-medium text-[var(--text-secondary)] aria-expanded:bg-secondary dark:bg-card"
                   >
                     {describeFileCount(download.files.chosen, download.files.total)}{' '}
                     <span aria-hidden className="text-[7.5px] opacity-75">
@@ -520,7 +552,7 @@ export const DownloadingScreen = memo(function DownloadingScreen({
                     variant="outline"
                     size="xs"
                     onClick={() => void perform('trackers', [download])}
-                    className="h-auto cursor-default rounded-[4px] border-[0.5px] bg-card px-[7px] py-[3px] font-mono text-[10.5px] leading-none font-medium text-[var(--text-secondary)] hover:bg-secondary dark:bg-card"
+                    className="h-auto min-h-6 cursor-default rounded-[4px] border-[0.5px] bg-card px-[7px] py-[3px] font-mono text-[10.5px] leading-none font-medium text-[var(--text-secondary)] hover:bg-secondary dark:bg-card"
                   >
                     Trackers
                   </Button>
@@ -561,7 +593,7 @@ export const DownloadingScreen = memo(function DownloadingScreen({
                 <TooltipTrigger
                   render={
                     <span className="ml-auto flex min-w-0 items-center gap-1.5 pl-3 text-[11px] text-muted-foreground">
-                      <Folder aria-hidden className="size-3 shrink-0" />
+                      <Folder aria-hidden="true" className="size-3 shrink-0" />
                       <span className="sr-only">Saving to</span>
                       <span className="truncate">
                         {toDisplayPath(dirnameOf(download.destinationPath), homeDir)}
@@ -584,22 +616,48 @@ export const DownloadingScreen = memo(function DownloadingScreen({
       </div>
 
       {/* Block grid: pinned with the file info. It's capped in height and scrolls itself. */}
-      <div className="shrink-0 px-5 pt-3">
-        <BlockGrid
-          blocks={download.kind === 'torrent' ? download.pieces : download.blocks}
-          groups={groups}
-          visuals={visuals}
-          knownSize={knownSize}
-          remainingBytes={remainingBytes}
-          isPaused={isPaused}
-          pieces={isTorrent}
-          articles={download.kind === 'nzb'}
-        />
-      </div>
+      <section aria-labelledby="downloading-progress-heading" className="shrink-0 px-5 pt-3">
+        <h2 id="downloading-progress-heading" className="sr-only">
+          Transfer progress
+        </h2>
+        {download.kind === 'smart-media' &&
+        download.totalBlocks <= 1 &&
+        download.totalBytes === 0 ? (
+          <div
+            role="progressbar"
+            aria-label="Media transfer progress"
+            aria-valuetext={smartMediaPhaseLabel(download.phase)}
+            className="relative h-2.5 overflow-hidden rounded-[5px] border-[0.5px] border-[var(--border-strong)] bg-[var(--track-bg)]"
+          >
+            <div
+              className={`h-full rounded-[5px] bg-[var(--color-accent)] transition-all ${
+                isPaused ? 'w-1/4 opacity-45' : 'w-2/3 animate-pulse opacity-85'
+              }`}
+            />
+          </div>
+        ) : (
+          <BlockGrid
+            blocks={download.kind === 'torrent' ? download.pieces : download.blocks}
+            groups={groups}
+            visuals={visuals}
+            knownSize={knownSize}
+            remainingBytes={remainingBytes}
+            isPaused={isPaused}
+            pieces={isTorrent}
+            articles={download.kind === 'nzb'}
+          />
+        )}
+      </section>
 
       {/* Network table: only its rows scroll, under their column headers. Edge to edge: its rows
           pad themselves. */}
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-2">
+      <section
+        aria-labelledby="downloading-networks-heading"
+        className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-2"
+      >
+        <h2 id="downloading-networks-heading" className="sr-only">
+          Networks
+        </h2>
         <div className="mt-3">
           <div
             role="table"
@@ -664,7 +722,7 @@ export const DownloadingScreen = memo(function DownloadingScreen({
             ))}
           </div>
         </div>
-      </div>
+      </section>
     </div>
   )
 })

@@ -11,6 +11,7 @@ import icon from '../../resources/icon-dark.png?asset'
 import { registerIpcHandlers } from './ipc/handlers'
 import { startBridge } from './browserBridge'
 import { setSystemShutdownBlock } from './shutdownBlocker'
+import { createSplashWindow, type SplashController } from './splash'
 import { acceptedLink, bringForward, linkFromArgs, offerLink } from './openLinks'
 import {
   loadSettings,
@@ -21,6 +22,7 @@ import {
 import { startUpdater } from './updater'
 import { testKnobs } from './testKnobs'
 import type { DownloadManager } from './download/downloadManager'
+import { cleanupAllEngineProcesses } from './engines/engineRegistry'
 
 import { observeExit, reportFailure, setReporting } from './reporting'
 
@@ -38,6 +40,7 @@ if (!app.requestSingleInstanceLock()) app.exit(0)
 
 let mainWindow: BrowserWindow | null = null
 let downloadManager: DownloadManager | null = null
+let splash: SplashController | null = null
 let quitAfterSuspending = false
 let isQuitting = false
 
@@ -116,7 +119,16 @@ function createWindow(): void {
   )
 
   mainWindow.on('ready-to-show', () => {
-    if (!testKnobs.hideWindow) mainWindow?.show()
+    if (testKnobs.hideWindow) return
+    if (splash) {
+      const activeSplash = splash
+      splash = null
+      activeSplash.closeWhenReady(() => {
+        if (mainWindow && !mainWindow.isDestroyed()) mainWindow.show()
+      })
+    } else {
+      mainWindow?.show()
+    }
   })
 
   mainWindow.on('session-end', () => {
@@ -171,6 +183,10 @@ function createWindow(): void {
 
 app.whenReady().then(async () => {
   observeExit()
+  if (!testKnobs.hideWindow) {
+    splash = createSplashWindow()
+    splash.setProgress(20, 'Loading VeloxGet preferences...')
+  }
   await setReporting((await loadSettings()).v1ErrorReporting === true)
   electronApp.setAppUserModelId('com.veloxget.app')
 
@@ -198,7 +214,9 @@ app.whenReady().then(async () => {
     optimizer.watchWindowShortcuts(window)
   })
 
+  splash?.setProgress(55, 'Initializing download & media engines...')
   downloadManager = registerIpcHandlers(() => mainWindow)
+  splash?.setProgress(80, 'Preparing VeloxGet interface...')
   void startBridge({
     manager: downloadManager,
     offer: (link) => offerLink(link, ensureWindow())
@@ -238,14 +256,23 @@ app.on('before-quit', (event) => {
 
   // Guarantee the process exits even if suspending hangs
   const forceQuitTimeout = setTimeout(() => {
-    app.exit(0)
+    void Promise.race([
+      cleanupAllEngineProcesses().catch(() => undefined),
+      new Promise<void>((resolve) => setTimeout(resolve, 800))
+    ]).finally(() => {
+      quitAfterSuspending = true
+      app.exit(0)
+    })
   }, 3000)
 
-  void downloadManager.suspendAll().finally(() => {
-    clearTimeout(forceQuitTimeout)
-    quitAfterSuspending = true
-    app.exit(0)
-  })
+  void downloadManager
+    .suspendAll()
+    .finally(() => cleanupAllEngineProcesses().catch(() => undefined))
+    .finally(() => {
+      clearTimeout(forceQuitTimeout)
+      quitAfterSuspending = true
+      app.exit(0)
+    })
 })
 
 app.on('window-all-closed', () => {

@@ -4,10 +4,15 @@ import {
   AlertTriangle,
   ChevronLeft,
   ChevronRight,
+  Cloud,
+  Film,
   FolderOpen,
   Globe,
+  Images,
   Lock,
+  Music,
   Pencil,
+  Radio,
   X
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -23,6 +28,8 @@ import {
   describeFileCount,
   fileExtensionBadge,
   formatBytes,
+  formatDuration,
+  smartMediaCategoryLabel,
   toDisplayPath
 } from '../utils/format'
 import { Button } from './ui/button'
@@ -45,6 +52,13 @@ const PROBE_DEBOUNCE_MS = 600
 type StreamsChoice = 'auto' | number
 /** Streams per network the user can pick instead of Auto. */
 const STREAMS_CHOICES: StreamsChoice[] = ['auto', 4, 8, 16, 32]
+
+function stripKnownExt(name: string): string {
+  const dotIndex = name.lastIndexOf('.')
+  if (dotIndex <= 0) return name
+  const ext = name.slice(dotIndex + 1)
+  return /^[a-z0-9]{1,8}$/i.test(ext) ? name.slice(0, dotIndex) : name
+}
 
 const labelClass = 'w-16 shrink-0 text-[12.5px] text-[var(--text-secondary)]'
 
@@ -145,6 +159,7 @@ function NewDownloadForm({ onDone }: { onDone: () => void }): React.JSX.Element 
   const [skippedFiles, setSkippedFiles] = useState<number[]>([])
   // For this download only: the next one starts on Auto again.
   const [streamsChoice, setStreamsChoice] = useState<StreamsChoice>('auto')
+  const [selectedFormatId, setSelectedFormatId] = useState<string | null>(null)
   // The news server, for an NZB: undefined until it has been asked for, null when there's none.
   const [server, setServer] = useState<UsenetServer | null | undefined>(undefined)
   const [serverOpen, setServerOpen] = useState(false)
@@ -172,6 +187,7 @@ function NewDownloadForm({ onDone }: { onDone: () => void }): React.JSX.Element 
       setProbe({ status: 'idle' })
       setFileNameOverride(null)
       setSkippedFiles([])
+      setSelectedFormatId(null)
       return
     }
 
@@ -181,8 +197,12 @@ function NewDownloadForm({ onDone }: { onDone: () => void }): React.JSX.Element 
     if (given && given.url !== trimmed) dropLink(given.id, false)
     setFileNameOverride(null)
     setSkippedFiles([])
+    setSelectedFormatId(null)
     if (given?.url === trimmed && given.probe) {
       setProbe({ status: 'ready', result: given.probe })
+      if (given.probe.kind === 'smart-media') {
+        setSelectedFormatId(given.probe.formats[0]?.id ?? null)
+      }
       return
     }
 
@@ -201,6 +221,9 @@ function NewDownloadForm({ onDone }: { onDone: () => void }): React.JSX.Element 
         const result = await window.plexo.probeUrl(trimmed)
         if (stale) return
         setProbe({ status: 'ready', result })
+        if (result.kind === 'smart-media') {
+          setSelectedFormatId(result.formats[0]?.id ?? null)
+        }
       } catch (error) {
         if (stale) return
         setProbe({ status: 'error', message: describeError(error) })
@@ -217,6 +240,10 @@ function NewDownloadForm({ onDone }: { onDone: () => void }): React.JSX.Element 
   const ready = probe.status === 'ready' ? probe.result : null
   const torrent = ready?.kind === 'torrent' ? ready.torrent : null
   const nzb = ready?.kind === 'nzb' ? ready.nzb : null
+  const smartMedia = ready?.kind === 'smart-media' ? ready : null
+  const selectedFormat = smartMedia
+    ? (smartMedia.formats.find((f) => f.id === selectedFormatId) ?? smartMedia.formats[0] ?? null)
+    : null
 
   // Asked for once an NZB turns up: no other download needs it.
   const wantsServer = nzb !== null && server === undefined
@@ -233,7 +260,9 @@ function NewDownloadForm({ onDone }: { onDone: () => void }): React.JSX.Element 
   // What will be downloaded: a torrent's chosen files, or the whole file.
   const sizeToFetch = torrent
     ? chosenFiles.reduce((sum, index) => sum + torrent.files[index].length, 0)
-    : (ready?.totalBytes ?? null)
+    : smartMedia
+      ? (selectedFormat?.estimatedBytes ?? smartMedia.totalBytes ?? null)
+      : (ready?.totalBytes ?? null)
   const availableFreeSpace = destinationDir ? freeSpace : null
   const hasInsufficientSpace =
     availableFreeSpace !== null &&
@@ -358,11 +387,30 @@ function NewDownloadForm({ onDone }: { onDone: () => void }): React.JSX.Element 
     setStarting(true)
     setStartError(null)
     try {
+      const override = fileNameOverride?.trim()
+      let suggestedFileName = override || probe.result.suggestedFileName
+      let smartMediaTitle: string | undefined
+      if (probe.result.kind === 'smart-media') {
+        const baseTitle =
+          override || probe.result.title || stripKnownExt(probe.result.suggestedFileName)
+        smartMediaTitle = override || probe.result.title
+        if (selectedFormat?.ext) {
+          const extSuffix = `.${selectedFormat.ext}`
+          suggestedFileName = baseTitle.toLowerCase().endsWith(extSuffix.toLowerCase())
+            ? baseTitle
+            : `${baseTitle}${extSuffix}`
+        } else {
+          suggestedFileName = override || probe.result.suggestedFileName
+        }
+      }
       const common = {
         url: probe.result.finalUrl,
         destinationDir,
-        suggestedFileName: fileNameOverride?.trim() || probe.result.suggestedFileName,
-        totalBytes: probe.result.totalBytes ?? 0,
+        suggestedFileName,
+        totalBytes:
+          probe.result.kind === 'smart-media'
+            ? (selectedFormat?.estimatedBytes ?? probe.result.totalBytes ?? 0)
+            : (probe.result.totalBytes ?? 0),
         supportsRanges: multiChunkAllowed,
         interfaceIds: selectedInterfaceIds,
         etag: probe.result.etag,
@@ -378,12 +426,23 @@ function NewDownloadForm({ onDone }: { onDone: () => void }): React.JSX.Element 
             }
           : probe.result.kind === 'nzb'
             ? { ...common, kind: 'nzb', nzbHash: probe.result.nzb.hash }
-            : {
-                ...common,
-                kind: 'http',
-                requestedUrl: probe.result.requestedUrl,
-                streamsPerNetwork: streamsChoice === 'auto' ? undefined : streamsChoice
-              },
+            : probe.result.kind === 'smart-media'
+              ? {
+                  ...common,
+                  kind: 'smart-media',
+                  category: probe.result.category,
+                  engine: probe.result.engine,
+                  formatId: selectedFormat?.id,
+                  mediaKind: selectedFormat?.mediaKind,
+                  title: smartMediaTitle,
+                  itemCount: probe.result.itemCount
+                }
+              : {
+                  ...common,
+                  kind: 'http',
+                  requestedUrl: probe.result.requestedUrl,
+                  streamsPerNetwork: streamsChoice === 'auto' ? undefined : streamsChoice
+                },
         linkId
       )
       // Remembered for the next download, like the folder. Not a single-stream pick: that's one
@@ -416,6 +475,17 @@ function NewDownloadForm({ onDone }: { onDone: () => void }): React.JSX.Element 
   }
 
   const fileName = ready ? (fileNameOverride ?? ready.suggestedFileName) : ''
+  const mediaTitle = smartMedia ? (fileNameOverride ?? (smartMedia.title || smartMedia.suggestedFileName)) : ''
+  const SmartMediaIcon =
+    smartMedia?.category === 'audio'
+      ? Music
+      : smartMedia?.category === 'gallery'
+        ? Images
+        : smartMedia?.category === 'stream'
+          ? Radio
+          : smartMedia?.category === 'cloud'
+            ? Cloud
+            : Film
 
   return (
     <form
@@ -437,7 +507,7 @@ function NewDownloadForm({ onDone }: { onDone: () => void }): React.JSX.Element 
               disabled={position === 0}
               onClick={() => showLink(links[position - 1].id)}
             >
-              <ChevronLeft />
+              <ChevronLeft aria-hidden="true" />
             </Button>
             <span className="min-w-12 text-center font-mono text-[11.5px] text-muted-foreground tabular-nums">
               {position + 1} of {links.length}
@@ -450,7 +520,7 @@ function NewDownloadForm({ onDone }: { onDone: () => void }): React.JSX.Element 
               disabled={position === links.length - 1}
               onClick={() => showLink(links[position + 1].id)}
             >
-              <ChevronRight />
+              <ChevronRight aria-hidden="true" />
             </Button>
           </div>
         )}
@@ -460,20 +530,24 @@ function NewDownloadForm({ onDone }: { onDone: () => void }): React.JSX.Element 
         <div className="flex items-center gap-2">
           <div
             className={cn(
-              'flex h-9 min-w-0 flex-1 items-center gap-2 rounded-[9px] border bg-[var(--input-bg)] px-3',
+              'flex h-9 min-w-0 flex-1 items-center gap-2 rounded-[9px] border bg-[var(--input-bg)] px-3 focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/40',
               probe.status === 'error' ? 'border-destructive' : 'border-input'
             )}
           >
+            <label htmlFor="new-download-link" className="sr-only">
+              Link
+            </label>
             <input
+              id="new-download-link"
               ref={linkInput}
               autoFocus
               type="text"
               value={url}
               onChange={(event) => setUrl(event.target.value)}
-              placeholder="Paste a link: https:// or magnet:"
+              placeholder="Paste a link: https://, magnet:, or media URL"
               spellCheck={false}
               aria-label="Link"
-              className="min-w-0 flex-1 border-none bg-transparent font-mono text-[13px] text-foreground outline-none"
+              className="h-full min-w-0 flex-1 border-none bg-transparent font-mono text-[13px] text-foreground outline-none"
             />
             {url && (
               <Tooltip>
@@ -486,9 +560,9 @@ function NewDownloadForm({ onDone }: { onDone: () => void }): React.JSX.Element 
                         linkInput.current?.focus()
                       }}
                       aria-label="Clear link"
-                      className="flex size-5 shrink-0 cursor-default items-center justify-center rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground"
+                      className="relative flex size-6 shrink-0 cursor-default items-center justify-center rounded-full text-muted-foreground after:absolute after:-inset-2 hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                      <X aria-hidden className="size-3.5" />
+                      <X aria-hidden="true" className="size-3.5" />
                     </button>
                   }
                 />
@@ -500,14 +574,38 @@ function NewDownloadForm({ onDone }: { onDone: () => void }): React.JSX.Element 
             <TooltipTrigger
               render={
                 <Button type="button" variant="secondary" onClick={handleOpenFile} className="h-9">
-                  <FolderOpen data-icon="inline-start" />
+                  <FolderOpen aria-hidden="true" data-icon="inline-start" />
                   Open file
                 </Button>
               }
             />
-            <TooltipContent>Open a .torrent or .nzb file</TooltipContent>
+            <TooltipContent>Open a .torrent, .nzb, or .metalink file</TooltipContent>
           </Tooltip>
         </div>
+
+        {probe.status === 'idle' && (
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--text-secondary)]">
+            <span className="font-mono text-[10px] tracking-[0.12em] text-muted-foreground uppercase">
+              Supported:
+            </span>
+            {[
+              'YouTube / FB / TikTok',
+              'Spotify',
+              'Instagram / Pinterest',
+              'Magnet / .torrent',
+              '.m3u8 / .nzb',
+              'rclone://',
+              'Direct HTTP'
+            ].map((item) => (
+              <span
+                key={item}
+                className="rounded-md border border-border-subtle bg-secondary/50 px-2 py-0.5 font-mono text-[10.5px] text-[var(--text-secondary)]"
+              >
+                {item}
+              </span>
+            ))}
+          </div>
+        )}
 
         {shownLink?.from && (
           <div className="flex h-6 items-center gap-1.5 self-start rounded-full border-[0.5px] border-[var(--color-wifi-border)] bg-[var(--color-wifi-bg)] px-2.5 text-[12px] font-medium text-[var(--color-wifi-text)]">
@@ -544,54 +642,147 @@ function NewDownloadForm({ onDone }: { onDone: () => void }): React.JSX.Element 
         )}
 
         {probe.status === 'probing' && (
-          <div className="font-mono text-[11.5px] text-muted-foreground">
+          <div
+            role="status"
+            aria-live="polite"
+            className="font-mono text-[11.5px] text-muted-foreground"
+          >
             {probe.noPeersYet ? 'No peers found yet, still looking…' : 'Checking the link…'}
           </div>
         )}
         {probe.status === 'error' && (
-          <div className="flex items-center gap-2 text-[12.5px] text-[var(--color-danger)]">
-            <AlertTriangle className="size-4 shrink-0" />
-            {probe.message}
+          <div
+            role="alert"
+            className="flex items-center gap-2 text-[12.5px] text-[var(--color-danger)]"
+          >
+            <AlertTriangle aria-hidden="true" className="size-4 shrink-0" />
+            <span>{probe.message}</span>
           </div>
         )}
 
-        {ready && (
-          <div className="flex items-center gap-3">
-            <div className="flex size-10 shrink-0 items-center justify-center rounded-lg border-[0.5px] border-border bg-card font-mono text-[10px] font-semibold text-muted-foreground">
-              {(torrent && torrent.files.length > 1) || nzb ? 'DIR' : fileExtensionBadge(fileName)}
-            </div>
-            <div className="flex min-w-0 flex-1 flex-col gap-1">
-              {torrent ? (
-                <div className="truncate text-[14px] font-medium">{ready.suggestedFileName}</div>
-              ) : (
-                <input
-                  type="text"
-                  value={fileName}
-                  onChange={(event) => setFileNameOverride(event.target.value)}
-                  aria-label="File name"
-                  spellCheck={false}
-                  className="min-w-0 rounded-md border border-transparent bg-transparent px-1 -ml-1 text-[14px] font-medium outline-none hover:border-input focus:border-input"
+        {smartMedia ? (
+          <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3.5 shadow-sm backdrop-blur-md">
+            <div className="flex items-start gap-3">
+              {smartMedia.thumbnailUrl ? (
+                <img
+                  src={smartMedia.thumbnailUrl}
+                  alt={smartMedia.title}
+                  className="h-16 w-28 shrink-0 rounded-lg border border-border object-cover"
                 />
+              ) : (
+                <div className="flex h-16 w-20 shrink-0 items-center justify-center rounded-lg border border-border bg-secondary/60 text-[var(--color-accent)]">
+                  <SmartMediaIcon aria-hidden="true" className="size-6" />
+                </div>
               )}
-              <div className="font-mono text-[11.5px] text-muted-foreground">
-                {[
-                  torrent && describeFileCount(chosenFiles.length, torrent.files.length),
-                  nzb && describeFileCount(nzb.files.length, nzb.files.length),
-                  sizeToFetch !== null ? formatBytes(sizeToFetch) : 'size unknown',
-                  nzb && 'from Usenet',
-                  !torrent &&
-                    !nzb &&
-                    (isSingleStreamOnly
-                      ? ready.supportsRanges
-                        ? 'Uses one connection. The file size is unknown.'
-                        : 'Uses one connection. This server doesn’t support parallel downloads.'
-                      : 'resumable')
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
+              <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                <div className="flex items-center gap-2">
+                  <span className="inline-flex h-5 shrink-0 items-center rounded-full border border-[var(--color-wifi-border)] bg-[var(--color-wifi-bg)] px-2 font-mono text-[10.5px] font-semibold tracking-wide text-[var(--color-wifi-text)] uppercase">
+                    {smartMediaCategoryLabel(smartMedia.category)}
+                  </span>
+                  <div className="truncate font-mono text-[11.5px] text-muted-foreground tabular-nums">
+                    {[
+                      smartMedia.durationSec !== undefined &&
+                        smartMedia.durationSec > 0 &&
+                        formatDuration(smartMedia.durationSec),
+                      smartMedia.itemCount !== undefined &&
+                        smartMedia.itemCount > 1 &&
+                        `${smartMedia.itemCount} items`,
+                      sizeToFetch !== null && sizeToFetch > 0 && formatBytes(sizeToFetch)
+                    ]
+                      .filter(Boolean)
+                      .join(' · ') || 'Ready to download'}
+                  </div>
+                </div>
+                <label htmlFor="new-download-media-title" className="sr-only">
+                  Media title
+                </label>
+                <input
+                  id="new-download-media-title"
+                  type="text"
+                  value={mediaTitle}
+                  onChange={(event) => setFileNameOverride(event.target.value)}
+                  aria-label="Media title"
+                  spellCheck={false}
+                  className="-ml-1.5 min-h-8 min-w-0 rounded-md border border-transparent bg-transparent px-1.5 text-[14px] font-medium text-foreground outline-none hover:border-input focus:border-input focus-visible:ring-2 focus-visible:ring-ring"
+                />
               </div>
             </div>
+
+            {smartMedia.formats.length > 0 && (
+              <div className="flex items-start gap-3 border-t border-border/70 pt-2.5">
+                <div className={cn(labelClass, 'pt-1.5')} id="new-download-format">
+                  Format
+                </div>
+                <ToggleGroup
+                  value={selectedFormat ? [selectedFormat.id] : []}
+                  onValueChange={(values) => {
+                    if (values.length === 0) return
+                    setSelectedFormatId(values[0])
+                  }}
+                  aria-label="Format and quality"
+                  variant="pill"
+                  size="sm"
+                  spacing={1}
+                  className="flex min-w-0 flex-1 flex-wrap"
+                >
+                  {smartMedia.formats.map((format) => (
+                    <ToggleGroupItem
+                      key={format.id}
+                      value={format.id}
+                      className="relative min-h-8 px-2.5 text-[12px] after:absolute after:-inset-1 focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      {format.label}
+                    </ToggleGroupItem>
+                  ))}
+                </ToggleGroup>
+              </div>
+            )}
           </div>
+        ) : (
+          ready && (
+            <div className="flex items-center gap-3">
+              <div className="flex size-10 shrink-0 items-center justify-center rounded-lg border-[0.5px] border-border bg-card font-mono text-[10px] font-semibold text-muted-foreground">
+                {(torrent && torrent.files.length > 1) || nzb ? 'DIR' : fileExtensionBadge(fileName)}
+              </div>
+              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                {torrent ? (
+                  <div className="truncate text-[14px] font-medium">{ready.suggestedFileName}</div>
+                ) : (
+                  <>
+                    <label htmlFor="new-download-filename" className="sr-only">
+                      File name
+                    </label>
+                    <input
+                      id="new-download-filename"
+                      type="text"
+                      value={fileName}
+                      onChange={(event) => setFileNameOverride(event.target.value)}
+                      aria-label="File name"
+                      spellCheck={false}
+                      className="-ml-1 min-h-8 min-w-0 rounded-md border border-transparent bg-transparent px-1 text-[14px] font-medium outline-none hover:border-input focus:border-input focus-visible:ring-2 focus-visible:ring-ring"
+                    />
+                  </>
+                )}
+                <div className="font-mono text-[11.5px] text-muted-foreground">
+                  {[
+                    torrent && describeFileCount(chosenFiles.length, torrent.files.length),
+                    nzb && describeFileCount(nzb.files.length, nzb.files.length),
+                    sizeToFetch !== null ? formatBytes(sizeToFetch) : 'size unknown',
+                    nzb && 'from Usenet',
+                    !torrent &&
+                      !nzb &&
+                      (isSingleStreamOnly
+                        ? ready.supportsRanges
+                          ? 'Uses one connection. The file size is unknown.'
+                          : 'Uses one connection. This server doesn’t support parallel downloads.'
+                        : 'resumable')
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </div>
+              </div>
+            </div>
+          )
         )}
 
         {torrent && (
@@ -626,8 +817,13 @@ function NewDownloadForm({ onDone }: { onDone: () => void }): React.JSX.Element 
         )}
 
         <div className="flex items-center gap-3">
-          <div className={labelClass}>Save to</div>
-          <div className="flex min-w-0 flex-1 items-baseline gap-2 truncate font-mono text-[12.5px]">
+          <div className={labelClass} id="new-download-save-to">
+            Save to
+          </div>
+          <div
+            id="new-download-save-to-path"
+            className="flex min-w-0 flex-1 items-baseline gap-2 truncate font-mono text-[12.5px]"
+          >
             <span className="truncate">{toDisplayPath(destinationDir, homeDir)}</span>
             {availableFreeSpace !== null && (
               <span
@@ -642,7 +838,14 @@ function NewDownloadForm({ onDone }: { onDone: () => void }): React.JSX.Element 
               </span>
             )}
           </div>
-          <Button type="button" variant="secondary" size="sm" onClick={handleBrowse}>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            aria-describedby="new-download-save-to new-download-save-to-path"
+            onClick={handleBrowse}
+            className="relative min-h-8 after:absolute after:-inset-1"
+          >
             Change
           </Button>
         </div>
@@ -686,12 +889,12 @@ function NewDownloadForm({ onDone }: { onDone: () => void }): React.JSX.Element 
                   aria-disabled={reached || undefined}
                   onClick={() => handleToggleInterface(iface.id)}
                   className={cn(
-                    'flex items-center gap-1.5 focus-visible:outline-none cursor-pointer select-none py-1',
+                    'relative flex cursor-pointer items-center gap-1.5 rounded-full py-1 select-none after:absolute after:-inset-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                     reached && 'cursor-not-allowed line-through'
                   )}
                 >
                   <span
-                    className="size-2 rounded-full shrink-0"
+                    className="size-2 shrink-0 rounded-full"
                     style={{ background: visual.solid }}
                   />
                   <span className="truncate">{visual.name}</span>
@@ -705,8 +908,8 @@ function NewDownloadForm({ onDone }: { onDone: () => void }): React.JSX.Element 
                     'group/chip inline-flex h-7 items-center rounded-full border text-[12.5px] transition-colors pl-2.5 pr-1 gap-1',
                     selected
                       ? 'border-transparent'
-                      : 'border-border text-[var(--text-secondary)] opacity-70',
-                    reached && 'opacity-50'
+                      : 'border-border bg-secondary/30 text-[var(--text-secondary)]',
+                    reached && 'bg-muted/40 text-muted-foreground'
                   )}
                   style={
                     selected ? { background: visual.bg, borderColor: visual.border } : undefined
@@ -737,21 +940,21 @@ function NewDownloadForm({ onDone }: { onDone: () => void }): React.JSX.Element 
                             : `Configure proxy or edit ${visual.name}`
                         }
                         className={cn(
-                          'h-5 px-1.5 rounded-full text-muted-foreground hover:text-foreground shrink-0 gap-1 flex items-center font-mono text-[9px] uppercase tracking-[0.04em]',
+                          'relative flex h-6 min-w-6 shrink-0 items-center gap-1 rounded-full px-1.5 font-mono text-[9px] tracking-[0.04em] text-muted-foreground uppercase after:absolute after:-inset-1.5 hover:text-foreground',
                           isProxyActive
-                            ? 'font-semibold text-foreground bg-foreground/10 hover:bg-foreground/15'
+                            ? 'bg-foreground/10 font-semibold text-foreground hover:bg-foreground/15'
                             : 'hover:bg-foreground/10'
                         )}
                       >
                         {isProxyActive ? (
                           <>
                             <span>PROXY · {proxy!.type}</span>
-                            <Pencil className="size-2.5 opacity-70" />
+                            <Pencil aria-hidden="true" className="size-2.5 opacity-70" />
                           </>
                         ) : (
                           <>
-                            <Pencil className="size-2.5 opacity-70" />
-                            <span className="capitalize font-sans text-[10.5px]">Proxy</span>
+                            <Pencil aria-hidden="true" className="size-2.5 opacity-70" />
+                            <span className="font-sans text-[10.5px] capitalize">Proxy</span>
                           </>
                         )}
                       </Button>
@@ -768,9 +971,9 @@ function NewDownloadForm({ onDone }: { onDone: () => void }): React.JSX.Element 
           </div>
         </div>
 
-        {/* A torrent's speed comes from its peers, an NZB's connections are the server's, and an
-            unsplittable file has one stream. */}
-        {ready && !torrent && !nzb && !isSingleStreamOnly && (
+        {/* A torrent's speed comes from its peers, an NZB's connections are the server's,
+            smart-media manages its own extraction connections, and an unsplittable file has one stream. */}
+        {ready && !torrent && !nzb && !smartMedia && !isSingleStreamOnly && (
           <div className="flex items-center gap-3">
             <div className={labelClass} id="new-download-streams">
               Streams
@@ -787,8 +990,12 @@ function NewDownloadForm({ onDone }: { onDone: () => void }): React.JSX.Element 
               spacing={1}
             >
               {STREAMS_CHOICES.map((choice) => (
-                // h-6/min-w-6: WCAG 2.5.8's 24px floor — the xs toggle size is 20px.
-                <ToggleGroupItem key={choice} value={String(choice)} className="h-6 min-w-6 px-2">
+                // min-h-7 + hit-area expansion preserves 36px+ tap target inside compact dialog.
+                <ToggleGroupItem
+                  key={choice}
+                  value={String(choice)}
+                  className="relative h-7 min-w-7 px-2.5 after:absolute after:-inset-1"
+                >
                   {choice === 'auto' ? 'Auto' : choice}
                 </ToggleGroupItem>
               ))}
@@ -799,7 +1006,7 @@ function NewDownloadForm({ onDone }: { onDone: () => void }): React.JSX.Element 
 
         {subnetConflict && (
           <div className="flex items-start gap-2 text-[12px] leading-snug text-[var(--color-usb-text)]">
-            <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+            <AlertTriangle aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
             {subnetConflict.names.join(' and ')} share a subnet ({subnetConflict.subnet}), so the
             computer sends both down one route and they can’t be combined.
           </div>
@@ -809,7 +1016,7 @@ function NewDownloadForm({ onDone }: { onDone: () => void }): React.JSX.Element 
             role="alert"
             className="flex items-start gap-2 text-[12px] leading-snug text-[var(--color-danger)]"
           >
-            <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+            <AlertTriangle aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
             <span>
               Not enough disk space: this download needs {formatBytes(sizeToFetch)}, but only{' '}
               {formatBytes(availableFreeSpace)} is free on this drive.
@@ -818,7 +1025,7 @@ function NewDownloadForm({ onDone }: { onDone: () => void }): React.JSX.Element 
         )}
         {usedUpPick.length > 0 && (
           <div className="flex items-start gap-2 text-[12px] leading-snug text-[var(--color-usb-text)]">
-            <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+            <AlertTriangle aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
             {usedUpPick
               .map((iface) => networkVisual(iface.id, iface.kind, iface.displayName).name)
               .join(' and ')}{' '}
@@ -829,7 +1036,7 @@ function NewDownloadForm({ onDone }: { onDone: () => void }): React.JSX.Element 
         )}
         {interfaces.length > 0 && availableIds.length === 0 && (
           <div className="flex items-start gap-2 text-[12px] leading-snug text-[var(--color-usb-text)]">
-            <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+            <AlertTriangle aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
             Every network has reached its data limit. Raise one in Speed &amp; data limits.
           </div>
         )}
@@ -842,16 +1049,19 @@ function NewDownloadForm({ onDone }: { onDone: () => void }): React.JSX.Element 
 
       <div className="flex items-center gap-2 border-t-[0.5px] border-border px-4 py-2">
         {startError ? (
-          <div className="min-w-0 flex-1 truncate text-[12.5px] text-[var(--color-danger)]">
+          <div
+            role="alert"
+            className="min-w-0 flex-1 truncate text-[12.5px] text-[var(--color-danger)]"
+          >
             {startError}
           </div>
         ) : (
           <div className="flex-1" />
         )}
-        <Button type="button" variant="secondary" onClick={onDone}>
+        <Button type="button" variant="secondary" onClick={onDone} className="min-h-9">
           Cancel
         </Button>
-        <Button type="submit" disabled={!canStart}>
+        <Button type="submit" disabled={!canStart} className="min-h-9">
           {startLabel}
         </Button>
       </div>

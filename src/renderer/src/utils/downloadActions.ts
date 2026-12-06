@@ -39,7 +39,11 @@ export const isMissing = (item: DownloadItem): boolean => isFinished(item) && !!
 export const isTrashable = (item: DownloadItem): boolean =>
   isDone(item) &&
   !isMissing(item) &&
-  (item.kind !== 'torrent' || !item.folder || !isFinished(item) || !!item.downloadedFiles?.length)
+  (item.kind !== 'torrent' || !item.folder || !isFinished(item) || !!item.downloadedFiles?.length) &&
+  (item.kind !== 'smart-media' ||
+    !item.folder ||
+    !isFinished(item) ||
+    !!item.downloadedFiles?.length)
 
 /** What a failed download can do next. `fix`: its link stopped working, a fresh one carries on
  * from here. `retry`: what it saved is still there to pick up from. `again`: nothing of it can
@@ -74,7 +78,7 @@ const appliesTo: Record<ActionId, (item: DownloadItem) => boolean> = {
   again: (item) => isFailed(item) && failureAction(item) === 'again',
   open: (item) => isDone(item) && !isMissing(item),
   reveal: (item) => (isDone(item) && !isMissing(item)) || isCancellable(item),
-  copy: (item) => /^(https?:|magnet:)/i.test(item.url),
+  copy: (item) => /^(https?:|magnet:|rclone:)/i.test(item.url),
   cancel: isCancellable,
   remove: (item) => isDone(item) || isFailed(item),
   trash: isTrashable,

@@ -4,7 +4,7 @@ import { trashDownload } from './trashDownload'
 import { describeError } from '../../shared/errors'
 import { randomUUID } from 'node:crypto'
 import { lstat, readFile, readdir, rename, rm, stat, statfs, writeFile } from 'node:fs/promises'
-import { basename, dirname, isAbsolute, join, sep } from 'node:path'
+import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path'
 import type { BrowserWindow } from 'electron'
 import { app, Notification, powerSaveBlocker, safeStorage, shell } from 'electron'
 import { scheduleWindow } from '../../shared/downloadSchedule'
@@ -31,9 +31,11 @@ import {
   type HttpProbeResult,
   type NzbDownloadState,
   type NzbSegmentState,
+  type SmartMediaDownloadState,
   type StartDownloadRequest,
   type StartHttpDownloadRequest,
   type StartNzbDownloadRequest,
+  type StartSmartMediaDownloadRequest,
   type StartTelegramDownloadRequest,
   type StartTorrentDownloadRequest,
   type TelegramDownloadNetwork,
@@ -51,8 +53,10 @@ import { loadSettings } from '../settings'
 import type { TelegramServiceApi } from '../telegram/service'
 import { addToHistory, findInHistory, removeFromHistory } from './history'
 import { testKnobs } from '../testKnobs'
-import { rewindBlocks } from './blockProgress'
+import { rewindBlocks, retractBlock } from './blockProgress'
 import { DownloadFile } from './downloadFile'
+import { SmartMediaDestination } from './engines/smartMediaDestination'
+import { SmartMediaTransfer } from './engines/smartMediaTransfer'
 import { compareSamples, HttpTransfer, pickedStreams, splittable } from './httpTransfer'
 import { normalizeEtag } from './fileVersion'
 import { ensureDirectory, pathExists, reserveDestinationPath } from './paths'
@@ -66,6 +70,7 @@ import {
 } from './savedProgress'
 import { chosenFiles, finishedFiles, wantedPieces } from './torrent/files'
 import { probeUrl } from './probe'
+import { validateSmartMediaUrl } from './probeRouter'
 import { browserContextFrom } from './browserContext'
 import { describeTorrent, probedTorrentFile } from './torrent/metadata'
 import { TorrentDestination } from './torrent/torrentDestination'
@@ -93,6 +98,7 @@ import {
   type TransferHost,
   type HttpTransferTarget,
   type NzbTransferTarget,
+  type SmartMediaTransferTarget,
   type TelegramTransferTarget,
   type TorrentTransferTarget
 } from './transfer'
@@ -162,8 +168,17 @@ interface NzbDownloadRuntime extends RuntimeFields, NzbTransferTarget {
   postProcessing?: AbortController
 }
 
+interface SmartMediaDownloadRuntime extends RuntimeFields, SmartMediaTransferTarget {
+  kind: 'smart-media'
+  transfer: SmartMediaTransfer
+}
+
 type DownloadRuntime =
-  HttpDownloadRuntime | TorrentDownloadRuntime | TelegramDownloadRuntime | NzbDownloadRuntime
+  | HttpDownloadRuntime
+  | TorrentDownloadRuntime
+  | TelegramDownloadRuntime
+  | NzbDownloadRuntime
+  | SmartMediaDownloadRuntime
 
 interface PersistedDownloadBase {
   savedAt: number
@@ -181,6 +196,7 @@ type PersistedState =
   | Omit<TorrentDownloadState, 'pieces' | 'peers'>
   | Omit<TelegramDownloadState, 'blocks' | 'readers'>
   | Omit<NzbDownloadState, 'blocks' | 'streams'>
+  | Omit<SmartMediaDownloadState, 'blocks' | 'streams'>
 
 type PersistedDownload = PersistedDownloadBase & {
   version: 7
@@ -378,6 +394,23 @@ function unchosenPaths(torrent: TorrentInfo, chosen: Set<number> | null): string
 
 const isNotFound = (error: unknown): boolean =>
   (error as NodeJS.ErrnoException | null)?.code === 'ENOENT'
+
+async function collectRelativeFiles(
+  rootDir: string,
+  currentDir = rootDir,
+  out: string[] = []
+): Promise<string[]> {
+  const entries = await readdir(currentDir, { withFileTypes: true }).catch(() => [])
+  for (const entry of entries) {
+    const fullPath = join(currentDir, entry.name)
+    if (entry.isDirectory()) {
+      await collectRelativeFiles(rootDir, fullPath, out)
+    } else if (entry.isFile()) {
+      out.push(relative(rootDir, fullPath))
+    }
+  }
+  return out
+}
 
 /** A manifest this version writes, for the download in folder `id`. */
 function isCurrentManifest(value: unknown, id: string): value is PersistedDownload {
@@ -844,6 +877,38 @@ export class DownloadManager {
     return runtime
   }
 
+  private newSmartMediaRuntime(
+    state: SmartMediaDownloadState,
+    requestPayload: StartSmartMediaDownloadRequest,
+    file: SmartMediaDestination,
+    blocks: HttpBlockState[]
+  ): SmartMediaDownloadRuntime {
+    const target: SmartMediaTransferTarget = {
+      state,
+      requestPayload,
+      stop: new AbortController(),
+      file,
+      blocks,
+      meters: new Meters()
+    }
+    const host: TransferHost = {
+      networks: this.networks,
+      limits: this.limits,
+      downloadsOn: (networkId) => this.httpDownloadsOn(networkId),
+      reconcile: () => this.reconcile(runtime),
+      failDownload: (message, discard, cause) =>
+        this.failDownload(runtime, message, discard, cause),
+      failNetwork: (network, cause) => this.failNetwork(runtime, network, cause),
+      scheduleUpdate: () => this.scheduleUpdate(runtime),
+      getProxyForInterface: (networkId) => this.networkPreferences[networkId]?.proxy
+    }
+    const runtime: SmartMediaDownloadRuntime = Object.assign(target, this.runtimeFields(), {
+      kind: 'smart-media' as const,
+      transfer: new SmartMediaTransfer(target, host)
+    })
+    return runtime
+  }
+
   private async restorePersistedDownloads(): Promise<void> {
     let entries: string[]
     try {
@@ -937,6 +1002,17 @@ export class DownloadManager {
         ...state,
         unitsWritten: blocks.filter((block) => block.status === 'completed').length,
         downloadedFiles: nzbOwnedFiles(state)
+      }
+    } else if (runtime.kind === 'smart-media') {
+      const { blocks: omittedBlocks, streams: omittedStreams, ...state } = runtime.state
+      void omittedBlocks
+      void omittedStreams
+      entry = {
+        ...state,
+        unitsWritten: state.totalBlocks,
+        ...(state.folder && state.downloadedFiles?.length
+          ? { downloadedFiles: state.downloadedFiles }
+          : {})
       }
     } else {
       const { pieces, peers: omittedPeers, ...state } = runtime.state
@@ -1086,6 +1162,17 @@ export class DownloadManager {
         new DownloadFile(persisted.partialPath),
         blocks
       )
+    } else if (persisted.state.kind === 'smart-media' && requestPayload.kind === 'smart-media') {
+      const old = persisted.state
+      const blocks = restoreBlocks(old, saved)
+      if (!blocks) return null
+      state = { ...old, streams: [], blocks, totalBlocks: blocks.length }
+      runtime = this.newSmartMediaRuntime(
+        state,
+        requestPayload,
+        new SmartMediaDestination(persisted.partialPath),
+        blocks
+      )
     } else {
       return null
     }
@@ -1116,26 +1203,54 @@ export class DownloadManager {
       const expected = state.totalBytes || state.bytesDownloaded
       const sameFile =
         !!published &&
-        (size >= 0
-          ? await stat(file.path)
-              .then((partial) => partial.dev === published.dev && partial.ino === published.ino)
-              .catch(() => false)
-          : persisted.publicationIdentity?.dev === published.dev &&
-            persisted.publicationIdentity?.ino === published.ino)
+        (state.kind === 'smart-media'
+          ? persisted.publicationIdentity?.dev === published.dev &&
+            persisted.publicationIdentity?.ino === published.ino
+          : size >= 0
+            ? await stat(file.path)
+                .then((partial) => partial.dev === published.dev && partial.ino === published.ino)
+                .catch(() => false)
+            : persisted.publicationIdentity?.dev === published.dev &&
+              persisted.publicationIdentity?.ino === published.ino)
       // Unless it was still repairing or unpacking: that runs again on Resume.
       const postProcessing = state.kind === 'nzb' && state.postProcess?.stage !== undefined
-      if (units.every(isDone) && publishedSize === expected && sameFile && !postProcessing) {
+      if (
+        units.every(isDone) &&
+        (state.kind === 'smart-media' || publishedSize === expected) &&
+        sameFile &&
+        !postProcessing
+      ) {
         state.status = 'completed'
         state.destinationPath = publishedPath
         state.fileName = basename(publishedPath)
         state.error = undefined
         state.completedAt ??= persisted.savedAt
+        if (state.kind === 'smart-media') {
+          state.phase = 'completed'
+          if (published.isDirectory()) {
+            state.folder = true
+            if (!state.downloadedFiles?.length) {
+              state.downloadedFiles = await collectRelativeFiles(publishedPath)
+            }
+          } else if (published.size > 0) {
+            state.totalBytes = published.size
+            state.bytesDownloaded = published.size
+          }
+        }
         if (size >= 0) await file.discardLeftover()
       } else if (size < 0) {
         state.status = 'error'
         state.error = 'The partial download file is missing. Remove this download and start again.'
         state.resumable = false
         reportFailure('restore', sizeError ?? state.error)
+      } else if (runtime.kind === 'smart-media') {
+        for (const unit of runtime.blocks) {
+          if (unit.status === 'completed') unit.status = 'pending'
+          if (unit.bytesDownloaded > size) {
+            retractBlock(unit, Math.max(0, size))
+          }
+        }
+        state.bytesDownloaded = runtime.blocks.reduce((sum, unit) => sum + unit.bytesDownloaded, 0)
       } else {
         for (const unit of units) {
           const length = unit.rangeEnd === null ? 0 : unit.rangeEnd - unit.rangeStart + 1
@@ -1193,6 +1308,10 @@ export class DownloadManager {
           return structuredClone({ seq: runtime.sentUpdates, state, blocks })
         }
         if (runtime.kind === 'nzb') {
+          const { blocks, ...state } = runtime.state
+          return structuredClone({ seq: runtime.sentUpdates, state, blocks })
+        }
+        if (runtime.kind === 'smart-media') {
           const { blocks, ...state } = runtime.state
           return structuredClone({ seq: runtime.sentUpdates, state, blocks })
         }
@@ -1314,6 +1433,51 @@ export class DownloadManager {
       )
     } else if (requestPayload.kind === 'nzb') {
       runtime = await this.startNzb(id, requestPayload, available, selected)
+    } else if (requestPayload.kind === 'smart-media') {
+      const validatedUrl = validateSmartMediaUrl(requestPayload.engine, requestPayload.url)
+      if (validatedUrl !== requestPayload.url) {
+        requestPayload = { ...requestPayload, url: validatedUrl }
+      }
+      let usable = selected
+      if (/^https?:/i.test(validatedUrl)) {
+        const target = new URL(validatedUrl)
+        usable = compatibleInterfaces(
+          selected,
+          await resolveTargetWithin(targetHost(target), testKnobs.stallTimeoutMs)
+        )
+        if (usable.length === 0) throw new NoCompatibleRouteError(targetHost(target))
+      }
+      await ensureDiskSpace(requestPayload.destinationDir, requestPayload.totalBytes)
+      const { destinationPath, file } = await SmartMediaDestination.create(
+        requestPayload.destinationDir,
+        requestPayload.suggestedFileName
+      )
+      const blocks = planBlocks(0, 0)
+      const networks = available.map((iface) => newHttpNetwork(iface, usable.includes(iface)))
+      const state: SmartMediaDownloadState = {
+        id,
+        kind: 'smart-media',
+        category: requestPayload.category,
+        engine: requestPayload.engine,
+        mediaKind: requestPayload.mediaKind,
+        phase: 'downloading',
+        totalItems: requestPayload.itemCount,
+        url: requestPayload.url,
+        fileName: basename(destinationPath),
+        destinationPath,
+        totalBytes: requestPayload.totalBytes,
+        bytesDownloaded: 0,
+        speedBytesPerSec: 0,
+        status: 'downloading',
+        networks,
+        streams: [],
+        peakStreams: 0,
+        blocks,
+        totalBlocks: blocks.length,
+        blockSizeBytes: 0,
+        startedAt: Date.now()
+      }
+      runtime = this.newSmartMediaRuntime(state, requestPayload, file, blocks)
     } else {
       const target = new URL(requestPayload.url)
       const usable = compatibleInterfaces(
@@ -1475,7 +1639,7 @@ export class DownloadManager {
     }
     runtime.state.pausedAt = Date.now()
     clearSpeeds(runtime.state)
-    if (runtime.kind === 'http' || runtime.kind === 'nzb') {
+    if (runtime.kind === 'http' || runtime.kind === 'nzb' || runtime.kind === 'smart-media') {
       for (const stream of runtime.state.streams) {
         if (stream.status !== 'completed') {
           stream.status = 'paused'
@@ -1791,6 +1955,7 @@ export class DownloadManager {
       void this.persistNow(runtime)
       return
     }
+    const wasError = runtime.state.status === 'error'
     this.pausedInSession.delete(runtime.state.id)
     runtime.state.scheduled = this.downloadSchedule?.enabled || undefined
     const { networks } = runtime.state
@@ -1823,17 +1988,20 @@ export class DownloadManager {
       runtime.state.pausedAt = undefined
     }
     for (const unit of unitsOf(runtime)) {
-      if (unit.status === 'downloading') {
+      if (unit.status === 'downloading' || (runtime.kind === 'smart-media' && wasError)) {
         unit.status = 'pending'
       }
       if (unit.kind === 'torrent') unit.provisionalBytes = 0
     }
-    if (runtime.kind === 'http' || runtime.kind === 'nzb') {
+    if (runtime.kind === 'http' || runtime.kind === 'nzb' || runtime.kind === 'smart-media') {
       for (const stream of runtime.state.streams) {
         if (stream.status !== 'completed') {
           stream.status = 'pending'
         }
         stream.speedBytesPerSec = 0
+      }
+      if (runtime.kind === 'smart-media') {
+        runtime.state.phase = 'downloading'
       }
     } else if (runtime.kind === 'telegram') {
       for (const reader of runtime.state.readers) {
@@ -2148,7 +2316,7 @@ export class DownloadManager {
       await runtime.file.discard()
       await this.removePersistedDownload(runtime, false)
       runtime.state.status = 'cancelled'
-      if (runtime.kind === 'http' || runtime.kind === 'nzb') {
+      if (runtime.kind === 'http' || runtime.kind === 'nzb' || runtime.kind === 'smart-media') {
         for (const stream of runtime.state.streams) stream.status = 'cancelled'
       }
       if (runtime.kind === 'telegram') {
@@ -2200,7 +2368,9 @@ export class DownloadManager {
                 .map((file) => file.path.split(/[\\/]/).slice(1).join(sep))
             : runtime.kind === 'nzb'
               ? nzbOwnedFiles(runtime.state)
-              : undefined
+              : runtime.kind === 'smart-media'
+                ? runtime.state.downloadedFiles
+                : undefined
         await trashDownload(runtime.state, owned)
       }
       this.runtimes.delete(id)
@@ -2370,13 +2540,25 @@ export class DownloadManager {
         runtime.state.totalBytes,
         async (candidate) => {
           runtime.publicationPath = candidate
-          const partial = await stat(runtime.file.path)
+          const partial =
+            runtime.kind === 'smart-media'
+              ? await runtime.file.publicationIdentityFor()
+              : await stat(runtime.file.path)
           runtime.publicationIdentity = { dev: partial.dev, ino: partial.ino }
           await this.persistNow(runtime, true)
         }
       )
       runtime.state.destinationPath = publishedPath
       runtime.state.fileName = basename(publishedPath)
+      if (runtime.kind === 'smart-media') {
+        runtime.state.folder = runtime.file.publishedFolder || undefined
+        runtime.state.downloadedFiles = runtime.file.publishedFiles
+        if (runtime.file.publishedBytes > 0) {
+          runtime.state.totalBytes = runtime.file.publishedBytes
+          runtime.state.bytesDownloaded = runtime.file.publishedBytes
+        }
+        runtime.state.phase = 'completed'
+      }
       if (runtime.kind === 'nzb') {
         postProcessing = true
         await this.postProcess(runtime)
@@ -2508,7 +2690,7 @@ export class DownloadManager {
     // Until the monitor has looked, nothing is known to be gone.
     const known = present !== null
     if (known) {
-      if (state.kind === 'http' || state.kind === 'nzb') {
+      if (state.kind === 'http' || state.kind === 'nzb' || state.kind === 'smart-media') {
         state.networks = state.networks.filter(
           (network) =>
             network.enabled ||
@@ -2536,7 +2718,7 @@ export class DownloadManager {
       }
       for (const iface of present) {
         if (!state.networks.some((network) => network.id === iface.id)) {
-          if (state.kind === 'http' || state.kind === 'nzb') {
+          if (state.kind === 'http' || state.kind === 'nzb' || state.kind === 'smart-media') {
             state.networks.push(newHttpNetwork(iface, false))
           } else if (state.kind === 'telegram') {
             state.networks.push(newTelegramNetwork(iface, false))
@@ -2685,6 +2867,12 @@ export class DownloadManager {
       void omittedBlocks
       return structuredClone({ seq: ++runtime.sentUpdates, state, blocks: changed })
     }
+    if (runtime.kind === 'smart-media') {
+      const changed = this.changedUnits(runtime, runtime.blocks)
+      const { blocks: omittedBlocks, ...state } = runtime.state
+      void omittedBlocks
+      return structuredClone({ seq: ++runtime.sentUpdates, state, blocks: changed })
+    }
     const changed = this.changedUnits(runtime, runtime.pieces)
     const { pieces: omittedPieces, ...state } = runtime.state
     void omittedPieces
@@ -2765,6 +2953,11 @@ export class DownloadManager {
           void omittedStreams
           state = rest
           missing = blocks.filter((block) => block.status === 'missing').map((block) => block.index)
+        } else if (runtime.kind === 'smart-media') {
+          const { blocks: omittedBlocks, streams: omittedStreams, ...rest } = runtime.state
+          void omittedBlocks
+          void omittedStreams
+          state = rest
         } else {
           const { pieces: omittedPieces, peers: omittedPeers, ...rest } = runtime.state
           void omittedPieces

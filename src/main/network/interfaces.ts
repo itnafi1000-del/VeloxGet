@@ -163,6 +163,16 @@ export async function listActiveInterfaces(): Promise<NetworkInterfaceInfo[]> {
     const adapter = windowsAdapters.get(device)
     const linuxAdapter = linuxAdapters.get(device)
 
+    // On Windows, skip Hyper-V / WSL internal virtual switches (e.g. "vEthernet (Default Switch)")
+    // which have no external internet route and stall multi-network / torrent peer dials.
+    if (
+      process.platform === 'win32' &&
+      /^(?:vethernet|wsl)/i.test(device) &&
+      !/external/i.test(device)
+    ) {
+      continue
+    }
+
     let kind =
       linuxAdapter?.kind ??
       (process.platform === 'linux'

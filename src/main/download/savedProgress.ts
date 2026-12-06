@@ -40,10 +40,14 @@ export function restoreBlocks(
 ): HttpBlockState[] | undefined {
   const { totalBytes, blockSizeBytes, totalBlocks } = state
   if (!isCount(totalBytes) || !isCount(blockSizeBytes) || !isCount(totalBlocks)) return undefined
-  if ((totalBytes > 0 ? Math.ceil(totalBytes / blockSizeBytes) : 1) !== totalBlocks)
+  const isSingleUnit = blockSizeBytes === 0 && totalBlocks === 1
+  if (
+    !isSingleUnit &&
+    (blockSizeBytes === 0 || (totalBytes > 0 ? Math.ceil(totalBytes / blockSizeBytes) : 1) !== totalBlocks)
+  )
     return undefined
 
-  const fresh = (): HttpBlockState[] => planBlocks(totalBytes, blockSizeBytes)
+  const fresh = (): HttpBlockState[] => planBlocks(isSingleUnit ? 0 : totalBytes, blockSizeBytes)
   const blocks = fresh()
   const columns =
     typeof saved.progress === 'object' && saved.progress !== null
