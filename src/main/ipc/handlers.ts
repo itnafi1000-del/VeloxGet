@@ -1,5 +1,9 @@
+import { existsSync } from 'node:fs'
 import { stat, statfs } from 'node:fs/promises'
+import { spawn } from 'node:child_process'
+import { join } from 'node:path'
 import {
+  app,
   clipboard,
   dialog,
   ipcMain,
@@ -373,6 +377,54 @@ export function registerIpcHandlers(getWindow: () => BrowserWindow | null): Down
   })
   handle('telegramListMedia', async (_event, offsetId, limit) => {
     return telegram.listMediaPage(offsetId, limit)
+  })
+
+  const resolveExtensionRoot = (): string => {
+    const candidates = [
+      join(process.resourcesPath ?? '', 'app.asar.unpacked', 'resources', 'extension'),
+      join(app.getAppPath(), 'resources', 'extension'),
+      join(app.getAppPath(), 'extension', 'dist')
+    ]
+    return candidates.find((dir) => existsSync(join(dir, 'chrome', 'manifest.json'))) ?? candidates[1]
+  }
+
+  handle('getExtensionPaths', () => {
+    const root = resolveExtensionRoot()
+    return {
+      chromeDir: join(root, 'chrome'),
+      firefoxManifest: join(root, 'firefox', 'manifest.json')
+    }
+  })
+
+  handle('openExtensionFolder', async (_event, browser) => {
+    const root = resolveExtensionRoot()
+    const target = join(root, browser === 'firefox' ? 'firefox' : 'chrome')
+    const err = await shell.openPath(target)
+    return err === ''
+  })
+
+  handle('openChromeExtensions', async () => {
+    const chromeDir = join(resolveExtensionRoot(), 'chrome')
+    clipboard.writeText(chromeDir)
+    if (process.platform === 'win32') {
+      try {
+        const child = spawn('cmd.exe', ['/c', 'start', '', 'chrome', 'chrome://extensions'], {
+          windowsHide: true,
+          detached: true,
+          stdio: 'ignore'
+        })
+        child.unref()
+        return true
+      } catch {
+        // Fall through
+      }
+    }
+    try {
+      await shell.openExternal('chrome://extensions')
+      return true
+    } catch {
+      return false
+    }
   })
 
   return manager

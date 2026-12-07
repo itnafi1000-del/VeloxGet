@@ -94,6 +94,9 @@ const plexoApi = {
   telegramLogout: () => invoke('telegramLogout'),
   telegramListMedia: (offsetId?: number, limit?: number) =>
     invoke('telegramListMedia', offsetId, limit),
+  getExtensionPaths: () => invoke('getExtensionPaths'),
+  openExtensionFolder: (browser: 'chrome' | 'firefox') => invoke('openExtensionFolder', browser),
+  openChromeExtensions: () => invoke('openChromeExtensions'),
 
   /** Where Telegram sign-in stands changed (see TelegramAuthState). */
   onTelegramAuth: (callback: (state: TelegramAuthState) => void): (() => void) => {

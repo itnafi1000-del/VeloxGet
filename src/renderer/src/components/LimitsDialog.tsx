@@ -11,7 +11,7 @@ import {
   type NetworkPreference,
   type UsenetServer
 } from '@shared/types'
-import { Minus, Plus } from 'lucide-react'
+import { Check, Copy, ExternalLink, FolderOpen, Minus, Plus, Puzzle } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { useNetworkUsage } from '../hooks/useNetworks'
 import { useNetworkVisuals } from '../hooks/useNetworkVisuals'
@@ -38,6 +38,133 @@ import { UsenetServerDialog } from './UsenetServerDialog'
 
 /** The page key for Usenet, beside networks' interface ids. */
 const USENET_PAGE = 'usenet'
+const EXTENSION_PAGE = 'extension'
+
+function ExtensionPage(): React.JSX.Element {
+  const [paths, setPaths] = useState<{ chromeDir: string; firefoxManifest: string } | null>(null)
+  const [copied, setCopied] = useState(false)
+
+  useEffect(() => {
+    void window.plexo
+      .getExtensionPaths()
+      .then(setPaths)
+      .catch(() => {})
+  }, [])
+
+  const copyChromePath = async (): Promise<void> => {
+    if (!paths) return
+    try {
+      await navigator.clipboard.writeText(paths.chromeDir)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2500)
+    } catch {
+      // Fallback handled by openChromeExtensions
+    }
+  }
+
+  return (
+    <div className="flex flex-col">
+      <section className={`${sectionClass} border-t-0 pt-0`}>
+        <div className="flex items-center gap-2">
+          <Puzzle aria-hidden="true" className="size-4 text-[var(--color-accent)]" />
+          <h2 className={headingClass}>VeloxGet Browser Extension</h2>
+        </div>
+        <p className={hintClass}>
+          Automatically scrape video, audio, gallery, and file links from any webpage and capture
+          browser downloads directly into VeloxGet.
+        </p>
+      </section>
+
+      <section className={sectionClass}>
+        <h3 className="text-[13px] font-semibold text-foreground">
+          Chrome / Edge / Brave (3-Step Setup)
+        </h3>
+        <div className="rounded-lg border border-border bg-secondary/40 p-3 text-[12px] leading-relaxed text-[var(--text-secondary)]">
+          <ol className="list-inside list-decimal space-y-1">
+            <li>
+              Click <strong className="text-foreground">Open Chrome Extensions</strong> below (this
+              also copies the extension folder path).
+            </li>
+            <li>
+              Turn on <strong className="text-foreground">Developer mode</strong> in the top-right
+              corner of Chrome.
+            </li>
+            <li>
+              Click <strong className="text-foreground">Load unpacked</strong> and paste the copied
+              path (<span className="font-mono text-[11px] text-foreground">Ctrl+V</span>).
+            </li>
+          </ol>
+        </div>
+
+        {paths && (
+          <div className="flex items-center gap-2 rounded-lg border border-border bg-[var(--input-bg)] px-2.5 py-2">
+            <span
+              className="min-w-0 flex-1 truncate font-mono text-[11.5px] text-foreground"
+              title={paths.chromeDir}
+            >
+              {paths.chromeDir}
+            </span>
+            <Button
+              type="button"
+              size="xs"
+              variant="secondary"
+              onClick={() => void copyChromePath()}
+            >
+              {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
+              {copied ? 'Copied' : 'Copy'}
+            </Button>
+          </div>
+        )}
+
+        <div className="flex flex-wrap gap-2 pt-1">
+          <Button
+            type="button"
+            className="min-h-9"
+            onClick={() => {
+              setCopied(true)
+              setTimeout(() => setCopied(false), 3000)
+              void window.plexo.openChromeExtensions()
+            }}
+          >
+            <ExternalLink aria-hidden="true" data-icon="inline-start" />
+            Copy Path &amp; Open Chrome Extensions
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            className="min-h-9"
+            onClick={() => void window.plexo.openExtensionFolder('chrome')}
+          >
+            <FolderOpen aria-hidden="true" data-icon="inline-start" />
+            Open Extension Folder
+          </Button>
+        </div>
+      </section>
+
+      <section className={sectionClass}>
+        <h3 className="text-[13px] font-semibold text-foreground">Firefox</h3>
+        <p className={hintClass}>
+          Open <span className="font-mono text-[11.5px] text-foreground">about:debugging</span>{' '}
+          &rarr; <strong className="text-foreground">This Firefox</strong> &rarr;{' '}
+          <strong className="text-foreground">Load Temporary Add-on</strong> and pick{' '}
+          <span className="font-mono text-[11.5px] text-foreground">manifest.json</span> from the
+          Firefox folder.
+        </p>
+        <div>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() => void window.plexo.openExtensionFolder('firefox')}
+          >
+            <FolderOpen aria-hidden="true" data-icon="inline-start" />
+            Open Firefox Folder
+          </Button>
+        </div>
+      </section>
+    </div>
+  )
+}
 
 /** What the dialog edits: a copy taken when it opens, written back only on Save. */
 type Draft = Pick<
@@ -1044,6 +1171,9 @@ function LimitsEditor({
           )}
           {navItem('privacy', 'var(--text-secondary)', 'Privacy', [])}
           {navItem('updates', 'var(--text-secondary)', 'Updates', [])}
+          {navItem(EXTENSION_PAGE, 'var(--color-accent)', 'Browser Extension', [
+            'Chrome / Edge / Firefox'
+          ])}
           <div className={navLabelClass}>Networks</div>
           {interfaces.map((iface) => {
             const visual = networkVisual(iface.id, iface.kind, iface.displayName)
@@ -1066,6 +1196,8 @@ function LimitsEditor({
             <PrivacyPage />
           ) : page === 'updates' ? (
             <UpdatesPage />
+          ) : page === EXTENSION_PAGE ? (
+            <ExtensionPage />
           ) : page === USENET_PAGE ? (
             <UsenetPage
               server={usenet}

@@ -2,11 +2,11 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>Plexo</title>
+    <title>VeloxGet</title>
     <link rel="stylesheet" href="ui.css" />
     <style>
       body {
-        width: 340px;
+        width: 380px;
       }
       header {
         display: flex;
@@ -14,14 +14,19 @@
         gap: 10px;
         padding: 12px 14px;
         border-bottom: 0.5px solid var(--border);
+        background: var(--bg2);
       }
       header img {
-        width: 22px;
-        height: 22px;
+        width: 24px;
+        height: 24px;
+        border-radius: 6px;
       }
       header strong {
         flex: 1;
         font-size: 14px;
+      }
+      header strong span {
+        color: var(--accent);
       }
       #status {
         display: flex;
@@ -37,11 +42,106 @@
         white-space: nowrap;
       }
       #closed {
-        padding: 16px 14px;
+        padding: 14px;
         display: flex;
         flex-direction: column;
         gap: 10px;
         border-bottom: 0.5px solid var(--border);
+      }
+      .scraper-box {
+        border-bottom: 0.5px solid var(--border);
+        padding: 10px 14px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .scraper-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .scraper-head .label {
+        font: 600 10.5px var(--mono);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--accent);
+      }
+      .scraper-actions {
+        display: flex;
+        gap: 6px;
+      }
+      .mini-btn {
+        height: 24px;
+        padding: 0 8px;
+        font-size: 11px;
+        border-radius: 6px;
+      }
+      .tabs {
+        display: flex;
+        gap: 4px;
+      }
+      .tab {
+        height: 24px;
+        padding: 0 8px;
+        font-size: 11px;
+        border-radius: 6px;
+        border: 0.5px solid var(--border);
+        background: transparent;
+        color: var(--text2);
+      }
+      .tab.active {
+        background: var(--accent);
+        color: var(--accent-on);
+        border-color: transparent;
+        font-weight: 600;
+      }
+      .scraped-list {
+        max-height: 210px;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .scraped-item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 7px 8px;
+        border-radius: 8px;
+        border: 0.5px solid var(--border);
+        background: var(--bg2);
+      }
+      .scraped-tag {
+        font: 600 9.5px var(--mono);
+        padding: 2px 5px;
+        border-radius: 4px;
+        border: 0.5px solid var(--strong);
+        color: var(--accent);
+        flex-shrink: 0;
+      }
+      .scraped-info {
+        flex: 1;
+        min-width: 0;
+      }
+      .scraped-title {
+        font-size: 12px;
+        font-weight: 500;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .scraped-url {
+        font: 10px var(--mono);
+        color: var(--text3);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .empty-scrape {
+        font-size: 11.5px;
+        color: var(--text3);
+        padding: 8px 0;
       }
       footer {
         display: flex;
@@ -59,30 +159,48 @@
   </head>
   <body>
     <header>
-      <img src="icons/icon-32.png" alt="" />
-      <strong>Plexo</strong>
+      <img src="icons/icon-32.png" alt="VeloxGet" />
+      <strong>Velox<span>Get</span></strong>
       <div id="status" role="status">
         <span class="dot" id="status-dot"></span><span id="status-text">…</span>
       </div>
     </header>
 
     <div class="notice" id="access" hidden>
-      Plexo needs access to websites to send your sign-in with each download.
+      VeloxGet needs access to websites to scrape links and send your sign-in with each download.
       <button type="button" class="primary" id="grant">Allow access</button>
     </div>
 
     <div id="closed" hidden>
-      <div class="title">Plexo isn’t open</div>
-      <div class="muted">Downloads stay in the browser until it is.</div>
+      <div class="title">VeloxGet isn’t open</div>
+      <div class="muted">Open VeloxGet on your desktop to send scraped links and downloads.</div>
       <div style="display: flex; align-items: center; gap: 12px">
-        <button type="button" id="open-plexo">Open Plexo</button>
-        <a href="https://getplexo.app" target="_blank" rel="noreferrer">Get Plexo</a>
+        <button type="button" class="primary" id="open-plexo">Open VeloxGet</button>
       </div>
     </div>
 
+    <section class="scraper-box" aria-label="Auto-scraped page links">
+      <div class="scraper-head">
+        <span class="label">Page Link Scraper (<span id="scrape-count">0</span>)</span>
+        <div class="scraper-actions">
+          <button type="button" class="mini-btn" id="rescan">Rescan</button>
+          <button type="button" class="mini-btn primary" id="send-all" hidden>Send all</button>
+        </div>
+      </div>
+      <div class="tabs" role="tablist" aria-label="Filter scraped links">
+        <button type="button" class="tab active" data-filter="all">All</button>
+        <button type="button" class="tab" data-filter="media">Media</button>
+        <button type="button" class="tab" data-filter="file">Files</button>
+        <button type="button" class="tab" data-filter="torrent">Torrents</button>
+      </div>
+      <div class="scraped-list" id="scraped-list">
+        <div class="empty-scrape">Scanning active tab for links…</div>
+      </div>
+    </section>
+
     <label class="row" for="capture">
       <span class="grow">
-        <span class="title">Capture downloads</span>
+        <span class="title">Auto-capture browser downloads</span>
         <span class="muted" id="capture-hint"></span>
       </span>
       <input type="checkbox" role="switch" class="switch" id="capture" />
@@ -97,9 +215,10 @@
     </label>
 
     <footer>
-      <span>Right-click any link › Download with Plexo</span>
-      <button type="button" class="ghost" id="options">Options</button>
+      <span>Right-click any link › Download with VeloxGet</span>
+      <button type="button" class="link" id="options">Options</button>
     </footer>
+
     <script src="popup.js"></script>
   </body>
 </html>

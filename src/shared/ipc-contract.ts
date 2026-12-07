@@ -108,4 +108,7 @@ export interface IpcContract {
   saveUsenetBackup: { args: [server: UsenetServerInput | null]; result: UsenetServer }
   /** Connects and signs in, over the computer's default route; throws what went wrong. */
   testUsenetServer: { args: [server: UsenetServerInput, backup?: boolean]; result: void }
+  getExtensionPaths: { args: []; result: { chromeDir: string; firefoxManifest: string } }
+  openExtensionFolder: { args: [browser: 'chrome' | 'firefox']; result: boolean }
+  openChromeExtensions: { args: []; result: boolean }
 }

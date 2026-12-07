@@ -1,4 +1,5 @@
 import type { DownloadState, FinishedDownload } from '@shared/types'
+import { CompletionToast } from './components/CompletionToast'
 import { DownloadActionsProvider } from './components/DownloadActionsProvider'
 import { WelcomeDialog } from './components/ReportingPreference'
 import { LimitsDialog } from './components/LimitsDialog'
@@ -109,6 +110,7 @@ function App(): React.JSX.Element {
             </main>
           </div>
           <StatusBar />
+          <CompletionToast />
           {needsWelcome ? <WelcomeDialog /> : <AppDialogs />}
         </div>
       </DownloadActionsProvider>

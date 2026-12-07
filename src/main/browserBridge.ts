@@ -14,6 +14,7 @@ import type { BrowserContext, ProbeResult } from '../shared/types'
 import { browserContextFrom, requestHeaders } from './download/browserContext'
 import type { DownloadManager } from './download/downloadManager'
 import { probeUrl } from './download/probe'
+import { classifyUrlRoute } from './download/probeRouter'
 import type { Offer } from './openLinks'
 import { loadSettings, saveSettings } from './settings'
 
@@ -219,8 +220,15 @@ async function add(
     json(res, 200, cors, { token } satisfies BridgeHandoff)
   }
 
-  // A magnet link has nothing to check here: New download looks it up.
-  if (/^magnet:/i.test(request.url)) return hold({ url: request.url })
+  // Magnet and smart-media links (YouTube, FB, TikTok, Spotify, galleries, streams) are handed
+  // straight to New download, which probes them with the full media timeout and progress UI.
+  if (/^magnet:/i.test(request.url) || classifyUrlRoute(request.url).kind === 'smart-media') {
+    return hold({
+      url: request.url,
+      browser: request.browser,
+      from: request.browser?.name
+    })
+  }
 
   const gone = new Promise<void>((resolve) =>
     res.once('close', () => !res.writableFinished && resolve())

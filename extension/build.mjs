@@ -65,4 +65,7 @@ for (const [browser, manifest] of Object.entries(manifests)) {
   await writeFile(join(dir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`)
 }
 await rm(scripts, { recursive: true })
-console.log(`Built ${Object.keys(manifests).join(' and ')} into ${out}`)
+const resourcesExt = join(root, '..', 'resources', 'extension')
+await rm(resourcesExt, { recursive: true, force: true })
+await cp(out, resourcesExt, { recursive: true })
+console.log(`Built ${Object.keys(manifests).join(' and ')} into ${out} and ${resourcesExt}`)

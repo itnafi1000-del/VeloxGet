@@ -76,6 +76,14 @@ interface AppStore {
   formKey: number
   /** The link last started: still on the clipboard afterwards, so not offered again. */
   startedUrl: string
+  /** In-app notification toast when a download finishes while the app is open. */
+  completedToast: {
+    id: string
+    fileName: string
+    totalBytes: number
+    isFolder: boolean
+  } | null
+  dismissCompletedToast: () => void
   /** Persisted — the last folder picked, falling back to downloadsDir. */
   destinationDir: string
 
@@ -181,6 +189,8 @@ export const useAppStore = create<AppStore>((set, get) => ({
   shownId: null,
   formKey: 0,
   startedUrl: '',
+  completedToast: null,
+  dismissCompletedToast: () => set({ completedToast: null }),
   defaultDestinationDir: initial.defaultDestinationDir,
   // Main has already checked this folder exists. Never fall back to the raw pinned setting here:
   // it may point to a removed drive, while destinationDir has safely fallen back to Downloads.
@@ -241,7 +251,25 @@ export const useAppStore = create<AppStore>((set, get) => ({
     const previous = downloads[update.state.id] ?? null
     const download = applyDownloadUpdate(previous, update)
     if (!download || download === previous) return
-    set({ downloads: { ...downloads, [download.id]: download } })
+    const justCompleted =
+      previous !== null && previous.status !== 'completed' && download.status === 'completed'
+    const isFolder =
+      download.kind === 'torrent' ||
+      download.kind === 'nzb' ||
+      (download.kind === 'smart-media' && (download.totalItems ?? 1) > 1)
+    set({
+      downloads: { ...downloads, [download.id]: download },
+      ...(justCompleted
+        ? {
+            completedToast: {
+              id: download.id,
+              fileName: download.fileName,
+              totalBytes: download.bytesDownloaded || download.totalBytes,
+              isFolder
+            }
+          }
+        : {})
+    })
   },
 
   receiveHistory: (history) => {

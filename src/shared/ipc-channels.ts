@@ -54,5 +54,8 @@ export const IpcChannels = {
   usenetServer: 'usenet:server',
   saveUsenetServer: 'usenet:save-server',
   saveUsenetBackup: 'usenet:save-backup',
-  testUsenetServer: 'usenet:test-server'
+  testUsenetServer: 'usenet:test-server',
+  getExtensionPaths: 'extension:paths',
+  openExtensionFolder: 'extension:open-folder',
+  openChromeExtensions: 'extension:open-chrome'
 } as const
